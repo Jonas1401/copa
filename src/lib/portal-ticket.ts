@@ -5,7 +5,7 @@ import { calcular, type Carga } from "@/lib/frete";
 import { acessoPortalDoMotorista, garantirTabelasPortal, lerTicketsNaSessaoGuardada, type TicketsLidosNoPortal } from "@/lib/portal-copadubo";
 import { normalizarCodigoPortal } from "@/lib/portal-copadubo-parse";
 import type { LancamentoDoTicket } from "@/lib/portal-ticket-parse";
-import type { ContaDoTicket, PontoDoResumo, ResumoDoTicket, ViagemGuardada } from "@/lib/ticket-card";
+import { hojeEmBrasiliaISO, type ContaDoTicket, type PontoDoResumo, type ResumoDoTicket, type ViagemGuardada } from "@/lib/ticket-card";
 
 export type { ContaDoTicket, PontoDoResumo, ResumoDoTicket, ViagemGuardada };
 
@@ -445,8 +445,9 @@ export async function guardarTicketsLidos(motoristaId: number, tentados: string[
   );
 }
 
-/** Escolhe o próximo histórico seguindo a ordem do portal: a segunda opção
- * é a primeira semana anterior. Leituras que falharam aguardam sua vez de
+/** Escolhe o próximo histórico seguindo a ordem do portal. A primeira opção
+ * também pode ser anterior quando o portal ainda não lista a semana atual.
+ * Leituras que falharam aguardam sua vez de
  * novo, para não impedir que os demais pontos e períodos sejam consultados. */
 export function proximoHistorico(
   semanas: { inicio: string; fim: string }[],
@@ -454,7 +455,7 @@ export function proximoHistorico(
   codigos: string[],
   guardados: { codigo: string; semanaInicio: string; semanaFim: string; lidoEm: Date | null; tentativaEm: Date | null }[],
 ) {
-  return semanas.slice(1)
+  return semanas
     .filter((s) => s.inicio !== atual?.inicio || s.fim !== atual?.fim)
     .flatMap((semana) => codigos.map((codigo) => ({ semana, codigo, linha: guardados.find((r) => r.codigo === codigo && r.semanaInicio === semana.inicio && r.semanaFim === semana.fim) })))
     .filter(({ linha }) => !linha?.lidoEm)
@@ -620,7 +621,9 @@ export async function resumoDoTicket(motoristaId: number, agora = Date.now()): P
   };
   if (!config) return base;
 
-  const semana = config.semana;
+  // Uma semana guardada que já terminou é histórico, não saldo atual.
+  const hoje = hojeEmBrasiliaISO(agora);
+  const semana = config.semana && config.semana.inicio <= hoje && hoje <= config.semana.fim ? config.semana : null;
   const todasLinhas = await comBanco(() => db.select().from(portalTickets).where(eq(portalTickets.motoristaId, motoristaId)));
   const linhas = todasLinhas.filter((l) => l.semanaInicio === semana?.inicio && l.semanaFim === semana?.fim);
   const pontosDoResumo: PontoDoResumo[] = codigos.map((codigo) => {
