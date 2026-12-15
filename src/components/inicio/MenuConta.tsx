@@ -1,4 +1,5 @@
 "use client";
+import FotoPerfil from "./FotoPerfil";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -191,6 +192,7 @@ export default function MenuConta({
           >
             {trocandoNome ? (
               <div className="p-1.5">
+                <FotoPerfil />
                 <label
                   htmlFor="menu-conta-nome"
                   className="micro mb-1.5 block text-gelo/55"
@@ -249,7 +251,7 @@ export default function MenuConta({
                   className={item}
                 >
                   <Pencil size={16} className="shrink-0 text-ouro" />
-                  Trocar meu nome
+                  Perfil
                 </button>
                 <button
                   type="button"
