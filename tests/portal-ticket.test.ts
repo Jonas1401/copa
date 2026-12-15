@@ -498,3 +498,18 @@ test("consulta uma semana anterior somente quando está na lista do portal", asy
   assert.match(ausente.falhas.A777, /não está mais na lista/);
   assert.equal(portal.consultasDeTicket.length, 1);
 });
+
+test("segunda data: abre as viagens de cada ponto e calcula cada porcentagem", async () => {
+  const { contaDoPonto, saldoDosPontos } = await import("../src/lib/portal-ticket");
+  const viagemA = { quant: "10.000", valor: "20.00", servico: "FRETE", data: "05/11/2026", hora: "10:00" };
+  const viagemB = { quant: "5.000", valor: "30.00", servico: "FRETE", data: "06/11/2026", hora: "11:00" };
+  const portal = portalCom(conta({ lancamentos: { "1|1": [viagemA], "2|1": [viagemB] } }));
+  const sessao = await sessaoAberta(portal);
+  const alvo = { inicio: "2026-11-02", fim: "2026-11-09" };
+  const leitura = await lerTicketsComSessao(sessao, { buscar: portal.buscar, codigos: ["A777", "B702"], agora: QUARTA, semanaAlvo: alvo });
+  assert.deepEqual(portal.consultasDeTicket, ["A777 2026-11-02", "B702 2026-11-02"]);
+  assert.deepEqual(leitura.falhas, {});
+  const a = contaDoPonto(leitura.pontos.A777, 10);
+  const b = contaDoPonto(leitura.pontos.B702, 20);
+  assert.equal(saldoDosPontos([{ conta: a, porcentagem: 10 }, { conta: b, porcentagem: 20 }]).comissao, 50);
+});
