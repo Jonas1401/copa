@@ -75,6 +75,7 @@ export type ResumoDoTicket = {
   /** Por que a última tentativa não chegou às viagens (null = chegou). */
   erro: string | null;
   intervaloMin: number;
+  historico?: { semana: { inicio: string; fim: string }; pontos: { codigo: string; porcentagem: number | null; conta: ContaDoTicket | null }[]; conta: ContaDoTicket; completo: boolean }[];
   /** Para a tela do próprio motorista (nunca traz peso nem valor). */
   diagnostico: string[];
 };

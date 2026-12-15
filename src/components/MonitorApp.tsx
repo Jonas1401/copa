@@ -53,6 +53,7 @@ import { chamadaDoAvisoDeSaida, foraDaFilaPeloPortal, seloDoPortal } from "@/lib
 import { cardDaFila } from "@/lib/fila-card";
 import { LETRA_DA_SEGUNDA_LINHA, SELO, VAO_NUMERO_SELO, letraDoSaldo, medidasDoSelo, monitorEmDia } from "@/lib/cartao-inicio";
 import { FALTA_PORCENTAGEM, cartaoDoTicket, saldoDoInicio } from "@/lib/ticket-card";
+import { brl } from "@/lib/frete";
 import { lerGanhosOcultos, salvarGanhosOcultos } from "@/lib/ocultar-ganhos";
 import { useResumoDoTicket } from "@/components/consulta/useResumoDoTicket";
 
@@ -1710,6 +1711,26 @@ export default function MonitorApp({ inicial }: { inicial: EstadoDTO }) {
                     </span>
                   )}
                 </Link>
+                {ticket.resumo?.ligado && !ticket.resumo.historico?.length && (
+                  <p className="mt-2 border-t border-[#183341] pt-2 text-xs text-gelo/70">
+                    Semanas anteriores: aguardando leitura do portal ou nenhum período anterior disponível.
+                  </p>
+                )}
+                {Boolean(ticket.resumo?.historico?.length) && (
+                  <div className="mt-2 border-t border-[#183341] pt-2">
+                    <p className="text-xs text-gelo/70">Semanas anteriores · arraste para o lado</p>
+                    <div className="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2" aria-label="Saldos das semanas anteriores">
+                      {ticket.resumo?.historico?.map((h) => (
+                        <div key={h.semana.inicio} className="min-w-[85%] snap-start rounded-xl bg-white/5 p-3 text-sm text-gelo">
+                          <p className="font-bold">{h.semana.inicio.split("-").reverse().join("/")} a {h.semana.fim.split("-").reverse().join("/")}</p>
+                          <p className="mt-1 text-ouro">Total: {ganhosOcultos ? "*****" : h.conta.comissao === null ? FALTA_PORCENTAGEM : brl(h.conta.comissao)}</p>
+                          {!h.completo && <p className="text-xs text-ambar">Soma parcial · aguardando leitura dos demais pontos</p>}
+                          {h.pontos.map((p) => <p key={p.codigo} className="mt-1 text-xs text-gelo/75">{p.codigo}: {ganhosOcultos ? "*****" : !p.conta ? "Aguardando leitura" : p.conta.comissao === null ? FALTA_PORCENTAGEM : brl(p.conta.comissao)}</p>)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </motion.section>
             </div>
 

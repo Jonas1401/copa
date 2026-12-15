@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { comBanco, db, temBancoConfigurado } from "@/db";
 import { pontos, portalMotoristaAcessos, portalTicketConfig, portalTicketPorcentagens, portalTickets } from "@/db/schema";
 import { calcular, type Carga } from "@/lib/frete";
@@ -69,8 +69,6 @@ export const MAX_PONTOS_POR_LEITURA = 10;
 export const ESPERA_ENTRE_ATUALIZAR_MS = 20_000;
 /** Depois de uma tentativa que não leu nada, a próxima pode vir mais cedo. */
 export const ESPERA_APOS_FALHA_DO_TICKET_MS = 60_000;
-/** Semanas guardadas por ponto (as mais antigas saem). */
-const DIAS_GUARDADOS = 70;
 
 /** A leitura guardada ainda vale como “agora” (três ciclos, no mínimo 20 min). */
 export function validadeDoTicketMs(intervaloMs = intervaloTicketMs()): number {
@@ -391,19 +389,12 @@ export async function pontosDaVez(motoristaId: number, codigos: string[], maximo
     .map((x) => x.codigo);
 }
 
-/** O dia `dias` antes de `iso` (aaaa-mm-dd). */
-function diasAntes(iso: string, dias: number): string {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - dias);
-  return d.toISOString().slice(0, 10);
-}
-
 /**
  * Guarda o que a leitura trouxe. Ponto que veio inteiro: as viagens da semana
  * (substituem as da leitura anterior da MESMA semana). Ponto que não veio: só
  * o motivo e a hora da tentativa — as viagens guardadas continuam como estavam.
  */
-export async function guardarTicketsLidos(motoristaId: number, tentados: string[], lida: TicketsLidosNoPortal) {
+export async function guardarTicketsLidos(motoristaId: number, tentados: string[], lida: TicketsLidosNoPortal, historico = false) {
   const semana = lida.semana;
   // Uma hora só para a leitura inteira: é por ela que o rodízio sabe quais pontos foram juntos.
   const quando = new Date();
@@ -435,10 +426,9 @@ export async function guardarTicketsLidos(motoristaId: number, tentados: string[
         );
       }
     }
-    // Semanas antigas saem (a tela só mostra a semana de hoje).
-    const limite = diasAntes(semana.inicio, DIAS_GUARDADOS);
-    await comBanco(() => db.delete(portalTickets).where(and(eq(portalTickets.motoristaId, motoristaId), lt(portalTickets.semanaInicio, limite)))).catch(() => null);
+
   }
+  if (historico) return;
   const algumLido = tentados.some((c) => lida.pontos[c]);
   await comBanco(() =>
     db
@@ -501,6 +491,25 @@ export async function atualizarTicketsDoMotorista(
     return { tentou: false, motivo: "sem_acesso", lidos: [], falhas: {}, diagnostico: [`Ticket: ${motivo}.`] };
   }
   await guardarTicketsLidos(motoristaId, daVez, lida);
+  // Uma combinação pendente por rodada: prioriza a semana atual e respeita o
+  // prazo do monitor. Tentativas falhas entram no fim da fila, sem apagar dados.
+  if (lida.semana && lida.semanasDisponiveis?.length && (opcoes.terminarAte === undefined || opcoes.terminarAte - Date.now() > 3000)) {
+    const guardados = await comBanco(() => db.select().from(portalTickets).where(eq(portalTickets.motoristaId, motoristaId)));
+    const pendentes = lida.semanasDisponiveis
+      .filter((s) => s.inicio !== lida.semana?.inicio || s.fim !== lida.semana?.fim)
+      .flatMap((semana) => codigos.map((codigo) => ({ semana, codigo, linha: guardados.find((r) => r.codigo === codigo && r.semanaInicio === semana.inicio && r.semanaFim === semana.fim) })))
+      .filter(({ linha }) => !linha?.lidoEm)
+      .sort((a, b) => (a.linha?.tentativaEm?.getTime() ?? 0) - (b.linha?.tentativaEm?.getTime() ?? 0));
+    const proximo = pendentes[0];
+    if (proximo) {
+      const anterior = await lerTicketsNaSessaoGuardada(motoristaId, {
+        buscar: opcoes.buscar, codigos: [proximo.codigo], semanaAlvo: proximo.semana,
+        agora: opcoes.agora, terminarAte: opcoes.terminarAte, jaNaFila: opcoes.jaNaFila,
+      });
+      if (anterior?.semana) await guardarTicketsLidos(motoristaId, [proximo.codigo], anterior, true);
+    }
+  }
+
   const diagnostico = [...lida.diagnostico];
   if (daVez.length < codigos.length) {
     diagnostico.push(`Ticket: ${daVez.length} de ${codigos.length} pontos consultados nesta leitura (${daVez.join(", ")}); os outros entram nas próximas.`);
@@ -601,9 +610,8 @@ export async function resumoDoTicket(motoristaId: number, agora = Date.now()): P
   if (!config) return base;
 
   const semana = config.semana;
-  const linhas = semana
-    ? await comBanco(() => db.select().from(portalTickets).where(and(eq(portalTickets.motoristaId, motoristaId), eq(portalTickets.semanaInicio, semana.inicio))))
-    : [];
+  const todasLinhas = await comBanco(() => db.select().from(portalTickets).where(eq(portalTickets.motoristaId, motoristaId)));
+  const linhas = todasLinhas.filter((l) => l.semanaInicio === semana?.inicio && l.semanaFim === semana?.fim);
   const pontosDoResumo: PontoDoResumo[] = codigos.map((codigo) => {
     const linha = linhas.find((l) => l.codigo === codigo);
     const viagens = linha?.lidoEm ? viagensValidas(linha.lancamentos) : null;
@@ -641,6 +649,17 @@ export async function resumoDoTicket(motoristaId: number, agora = Date.now()): P
     erro: config.erro,
     intervaloMin,
     diagnostico: config.diagnostico,
+    historico: [...new Map(todasLinhas.filter((l) => l.semanaInicio !== semana?.inicio && l.lidoEm).map((l) => [l.semanaInicio, { inicio: l.semanaInicio, fim: l.semanaFim }])).values()]
+      .sort((a, b) => b.inicio.localeCompare(a.inicio))
+      .map((periodo) => {
+        const pontos = codigos.map((codigo) => {
+          const linha = todasLinhas.find((l) => l.codigo === codigo && l.semanaInicio === periodo.inicio && l.semanaFim === periodo.fim);
+          const viagens = linha?.lidoEm ? viagensValidas(linha.lancamentos) : null;
+          const porcentagem = config.porcentagens[codigo] ?? null;
+          return { codigo, porcentagem, conta: viagens ? contaDoPonto(viagens, porcentagem) : null };
+        });
+        return { semana: periodo, pontos, conta: saldoDosPontos(pontos), completo: pontos.length > 0 && pontos.every((p) => p.conta !== null) };
+      }),
   };
 }
 
