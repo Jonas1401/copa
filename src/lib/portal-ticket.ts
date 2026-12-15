@@ -445,6 +445,22 @@ export async function guardarTicketsLidos(motoristaId: number, tentados: string[
   );
 }
 
+/** Escolhe o próximo histórico seguindo a ordem do portal: a segunda opção
+ * é a primeira semana anterior. Leituras que falharam aguardam sua vez de
+ * novo, para não impedir que os demais pontos e períodos sejam consultados. */
+export function proximoHistorico(
+  semanas: { inicio: string; fim: string }[],
+  atual: { inicio: string; fim: string } | null,
+  codigos: string[],
+  guardados: { codigo: string; semanaInicio: string; semanaFim: string; lidoEm: Date | null; tentativaEm: Date | null }[],
+) {
+  return semanas.slice(1)
+    .filter((s) => s.inicio !== atual?.inicio || s.fim !== atual?.fim)
+    .flatMap((semana) => codigos.map((codigo) => ({ semana, codigo, linha: guardados.find((r) => r.codigo === codigo && r.semanaInicio === semana.inicio && r.semanaFim === semana.fim) })))
+    .filter(({ linha }) => !linha?.lidoEm)
+    .sort((a, b) => (a.linha?.tentativaEm?.getTime() ?? 0) - (b.linha?.tentativaEm?.getTime() ?? 0))[0];
+}
+
 export type LeituraDoTicket = {
   /** A aba “Ticket” foi aberta nesta chamada. */
   tentou: boolean;
@@ -493,14 +509,9 @@ export async function atualizarTicketsDoMotorista(
   await guardarTicketsLidos(motoristaId, daVez, lida);
   // Uma combinação pendente por rodada: prioriza a semana atual e respeita o
   // prazo do monitor. Tentativas falhas entram no fim da fila, sem apagar dados.
-  if (lida.semana && lida.semanasDisponiveis?.length && (opcoes.terminarAte === undefined || opcoes.terminarAte - Date.now() > 3000)) {
+  if (lida.abriu && lida.semanasDisponiveis?.length && (opcoes.terminarAte === undefined || opcoes.terminarAte - Date.now() > 3000)) {
     const guardados = await comBanco(() => db.select().from(portalTickets).where(eq(portalTickets.motoristaId, motoristaId)));
-    const pendentes = lida.semanasDisponiveis
-      .filter((s) => s.inicio !== lida.semana?.inicio || s.fim !== lida.semana?.fim)
-      .flatMap((semana) => codigos.map((codigo) => ({ semana, codigo, linha: guardados.find((r) => r.codigo === codigo && r.semanaInicio === semana.inicio && r.semanaFim === semana.fim) })))
-      .filter(({ linha }) => !linha?.lidoEm)
-      .sort((a, b) => (a.linha?.tentativaEm?.getTime() ?? 0) - (b.linha?.tentativaEm?.getTime() ?? 0));
-    const proximo = pendentes[0];
+    const proximo = proximoHistorico(lida.semanasDisponiveis, lida.semana, codigos, guardados);
     if (proximo) {
       const anterior = await lerTicketsNaSessaoGuardada(motoristaId, {
         buscar: opcoes.buscar, codigos: [proximo.codigo], semanaAlvo: proximo.semana,
