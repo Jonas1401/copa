@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, X, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound } from "lucide-react";
 
-type Status = { id: number; motoristaId: number; nome: string; tipo: string; criadoEm: string; expiraEm: string; fotoVersao: string | null };
+import { agruparStatus, horarioStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
 export default function StatusUsuarios({ motoristaId }: { motoristaId: number | null }) {
   const [lista, setLista] = useState<Status[]>([]);
@@ -11,6 +11,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const [preview, setPreview] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toque = useRef<number | null>(null);
   async function carregar() {
@@ -23,8 +24,17 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   useEffect(() => {
     if (!motoristaId) { setLista([]); return; }
     void carregar();
+    let vivo = true;
+    async function carregarPerfil() {
+      try {
+        const r = await fetch("/api/social/perfil", { cache: "no-store" });
+        if (r.ok) { const d = await r.json(); if (vivo) setFotoPerfil(d.foto); }
+      } catch { /* O avatar neutro continua disponível. */ }
+    }
+    void carregarPerfil();
+    window.addEventListener("copalinks:perfil-atualizado", carregarPerfil);
     const timer = setInterval(() => { void carregar(); }, 30_000);
-    return () => clearInterval(timer);
+    return () => { vivo = false; clearInterval(timer); window.removeEventListener("copalinks:perfil-atualizado", carregarPerfil); };
   }, [motoristaId]);
   useEffect(() => {
     if (!arquivo) { setPreview(""); return; }
@@ -32,7 +42,10 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [arquivo]);
-  const visiveis = lista.filter((s) => new Date(s.expiraEm).getTime() > Date.now());
+  const grupos = agruparStatus(lista);
+  const meusStatus = grupos.find((grupo) => grupo[0].motoristaId === motoristaId);
+  const outrosGrupos = grupos.filter((grupo) => grupo[0].motoristaId !== motoristaId);
+  const visiveis = [...(meusStatus ? [meusStatus] : []), ...outrosGrupos].flat();
   const indice = visiveis.findIndex((s) => s.id === atual);
   const s = visiveis[indice];
   function mover(delta: number) {
@@ -70,18 +83,31 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     } catch { setErro("Não foi possível apagar. Tente novamente."); }
     finally { setOcupado(false); }
   }
-  return <section aria-label="Status dos usuários" className="px-3 pb-7 pt-3 text-white">
-    <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Status</h2><span className="text-xs text-white/60">Visível por 24 horas</span></div>
-    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2" aria-label="Arraste para ver os status">
-      <button className="relative flex h-48 w-32 shrink-0 snap-start flex-col items-center justify-center gap-3 rounded-3xl border border-ciano/30 bg-[#102733]" disabled={!motoristaId} onClick={() => { setErro(""); input.current?.click(); }}>
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-ciano text-[#071A28]"><Plus /></span><span className="text-sm font-bold">Meu status</span><span className="px-2 text-xs text-white/60">Adicionar foto ou vídeo</span>
-      </button>
-      {visiveis.map((st) => <button key={st.id} onClick={() => { setErro(""); setAtual(st.id); }} className="relative h-48 w-32 shrink-0 snap-start overflow-hidden rounded-3xl bg-[#102733] text-left">
-        {st.tipo.startsWith("video/") ? <video src={`/api/social/media/${st.id}#t=0.1`} preload="metadata" muted playsInline className="h-full w-full object-cover" /> : <img src={`/api/social/media/${st.id}`} alt={`Status de ${st.nome}`} className="h-full w-full object-cover" loading="lazy" />}
-        <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/20" />
-        <span className="absolute left-2 top-2 grid h-11 w-11 place-items-center overflow-hidden rounded-full border-[3px] border-ciano bg-[#071A28] font-bold">{st.fotoVersao ? <img alt="" src={`/api/social/media/${st.motoristaId}?perfil=1&v=${encodeURIComponent(st.fotoVersao)}`} className="h-full w-full object-cover" /> : st.nome.charAt(0)}</span>
-        <span className="absolute inset-x-3 bottom-3 line-clamp-2 text-sm font-bold">{st.motoristaId === motoristaId ? "Meu status" : st.nome}{st.tipo.startsWith("video/") && <span className="block text-xs font-normal">Vídeo</span>}</span>
-      </button>)}
+  function escolherArquivo() { setErro(""); input.current?.click(); }
+  const circulo = "grid h-[clamp(3.75rem,15vw,5.75rem)] w-[clamp(3.75rem,15vw,5.75rem)] place-items-center rounded-full border-[3px] border-ciano bg-[#071A28] p-[3px] shadow-[0_0_10px_rgba(0,184,188,0.18)]";
+  return <section aria-label="Status dos usuários" className="bg-[linear-gradient(180deg,#001D2B_0%,#000D16_100%)] px-3 pb-7 pt-2 text-white sm:px-4">
+    <div className="mb-4 flex items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 text-xl font-bold sm:text-2xl"><CircleDashed className="text-ciano" size={24} strokeWidth={3} />Status</h2>
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-gelo/70 sm:text-sm"><Clock3 size={15} />Visível por 24 horas</span>
+    </div>
+    <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5" aria-label="Arraste para ver os status">
+      <div className="flex w-[clamp(3.75rem,15vw,5.75rem)] shrink-0 snap-start flex-col items-center text-center">
+        <div className="relative">
+          <button type="button" className={circulo} disabled={!motoristaId} aria-label={meusStatus ? "Ver meu status" : "Adicionar meu status"} onClick={() => meusStatus ? setAtual(meusStatus[0].id) : escolherArquivo()}>
+            {fotoPerfil ? <img src={fotoPerfil} alt="Seu perfil" className="h-full w-full rounded-full object-cover" /> : <UserRound size={36} className="text-gelo/70" />}
+          </button>
+          <button type="button" onClick={escolherArquivo} disabled={!motoristaId} aria-label="Adicionar foto ou vídeo ao meu status" className="absolute -bottom-0.5 -right-1 grid h-7 w-7 place-items-center rounded-full border-2 border-[#001D2B] bg-ciano text-[#071A28] shadow-md sm:h-8 sm:w-8"><Plus size={19} strokeWidth={3} /></button>
+        </div>
+        <span className="mt-2 text-[12px] font-semibold leading-tight sm:text-sm">Meu<br />status</span>
+      </div>
+      {outrosGrupos.map((grupo) => {
+        const perfil = grupo[grupo.length - 1];
+        return <button type="button" key={perfil.motoristaId} aria-label={`Ver status de ${perfil.nome}`} onClick={() => { setErro(""); setAtual(grupo[0].id); }} className="flex w-[clamp(3.75rem,15vw,5.75rem)] shrink-0 snap-start flex-col items-center text-center">
+          <span className={circulo}>{perfil.fotoVersao ? <img alt={`Perfil de ${perfil.nome}`} src={`/api/social/media/${perfil.motoristaId}?perfil=1&v=${encodeURIComponent(perfil.fotoVersao)}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <span className="text-2xl font-bold text-gelo">{perfil.nome.charAt(0).toUpperCase()}</span>}</span>
+          <span className="mt-2 w-full truncate text-[12px] font-semibold leading-tight sm:text-sm">{perfil.nome.split(" ")[0]}</span>
+          <span className="mt-0.5 whitespace-nowrap text-[11px] leading-tight text-gelo/60 sm:text-xs">{horarioStatus(perfil.criadoEm)}</span>
+        </button>;
+      })}
     </div>
     {!motoristaId && <p className="text-xs text-white/60">Crie seu cadastro para publicar e ver os status.</p>}
     {motoristaId && !visiveis.length && <p className="text-xs text-white/60">Nenhum status ainda. Compartilhe um momento!</p>}

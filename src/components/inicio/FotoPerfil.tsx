@@ -19,6 +19,7 @@ export default function FotoPerfil() {
       const r = await fetch("/api/social/perfil", { method: "POST", body: form });
       const d = await r.json(); if (!r.ok) throw new Error(d.erro);
       await carregar();
+      window.dispatchEvent(new Event("copalinks:perfil-atualizado"));
     } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível salvar a foto."); }
     finally { setOcupado(false); }
   }
