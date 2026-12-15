@@ -1933,6 +1933,8 @@ export type FilaLidaNoPortal = {
   /** Livros pedidos que não vieram, com o motivo. */
   falhas: Partial<Record<LivroDaFila, string>>;
   diagnostico: string[];
+  /** Períodos disponíveis no formulário, sem os valores internos das opções. */
+  semanasDisponiveis?: { inicio: string; fim: string }[];
   /** Pedidos feitos ao portal nesta leitura. */
   pedidos: number;
 };
@@ -2160,6 +2162,8 @@ export type TicketsLidosNoPortal = {
   falhas: Record<string, string>;
   /** Nunca traz peso nem valor: os números do que a tela mostrou viram “9”. */
   diagnostico: string[];
+  /** Períodos disponíveis no formulário, sem os valores internos das opções. */
+  semanasDisponiveis?: { inicio: string; fim: string }[];
   /** Pedidos feitos ao portal nesta leitura. */
   pedidos: number;
 };
@@ -2180,6 +2184,7 @@ export async function lerTicketsComSessao(
     buscar?: typeof fetch;
     codigos: string[];
     agora?: Date;
+    semanaAlvo?: { inicio: string; fim: string };
     /** Hora (em ms) em que a leitura tem de ter acabado: a função que chamou tem prazo. */
     terminarAte?: number;
   },
@@ -2188,8 +2193,9 @@ export async function lerTicketsComSessao(
   const pontosLidos: TicketsLidosNoPortal["pontos"] = {};
   const falhas: TicketsLidosNoPortal["falhas"] = {};
   let semana: TicketsLidosNoPortal["semana"] = null;
+  let semanasDisponiveis: { inicio: string; fim: string }[] = [];
   let visita: SessaoPortal | null = null;
-  const fim = (abriu: boolean): TicketsLidosNoPortal => ({ abriu, semana, pontos: pontosLidos, falhas, diagnostico, pedidos: visita?.pedidos ?? 0 });
+  const fim = (abriu: boolean): TicketsLidosNoPortal => ({ abriu, semana, pontos: pontosLidos, falhas, diagnostico, pedidos: visita?.pedidos ?? 0, semanasDisponiveis });
   const semLeitura = (motivo: string, abriu = false): TicketsLidosNoPortal => {
     for (const codigo of opcoes.codigos) if (!pontosLidos[codigo]) falhas[codigo] ??= motivo;
     diagnostico.push(`Ticket: ${motivo}.`);
@@ -2249,8 +2255,12 @@ export async function lerTicketsComSessao(
 
   // 3) A semana: a de hoje, na lista do próprio portal.
   const hoje = hojeEmBrasilia(opcoes.agora);
-  const escolhida = semanaDeHoje(aberto.form.semanas, hoje);
+  semanasDisponiveis = aberto.form.semanas.map(({ inicio, fim }) => ({ inicio, fim }));
+  const escolhida = opcoes.semanaAlvo
+    ? aberto.form.semanas.find((s) => s.inicio === opcoes.semanaAlvo?.inicio && s.fim === opcoes.semanaAlvo?.fim)
+    : semanaDeHoje(aberto.form.semanas, hoje);
   if (!escolhida) {
+    if (opcoes.semanaAlvo) return semLeitura("o período solicitado não está mais na lista do portal", true);
     const datas = aberto.form.semanas.flatMap((s) => [s.inicio, s.fim]).sort();
     return semLeitura(
       `a lista de semanas do portal não tem a semana de hoje (${diaMes(hoje)}); tem ${aberto.form.semanas.length} semana(s), de ${diaMes(datas[0])} a ${diaMes(datas[datas.length - 1])}`,
@@ -2374,6 +2384,7 @@ export function lerTicketsNaSessaoGuardada(
     buscar?: typeof fetch;
     codigos: string[];
     agora?: Date;
+    semanaAlvo?: { inicio: string; fim: string };
     /** Hora (em ms) em que a leitura tem de ter acabado. */
     terminarAte?: number;
     /** Quem chama já está dentro do `umPorVez` deste motorista. */

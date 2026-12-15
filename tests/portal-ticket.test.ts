@@ -482,3 +482,19 @@ test("nenhum caminho da leitura pede algo com “pdf”, mesmo com o botão na t
   assert.deepEqual(portal.acoes, []);
   assert.equal(portal.consultasDeTicket.length, 9);
 });
+
+
+test("consulta uma semana anterior somente quando está na lista do portal", async () => {
+  const portal = portalCom(conta());
+  const sessao = await sessaoAberta(portal);
+  const alvo = { inicio: "2026-11-02", fim: "2026-11-09" };
+  const leitura = await lerTicketsComSessao(sessao, { buscar: portal.buscar, codigos: ["A777"], agora: QUARTA, semanaAlvo: alvo });
+  assert.deepEqual(leitura.semana, alvo);
+  assert.deepEqual(leitura.pontos.A777, []);
+  assert.deepEqual(portal.consultasDeTicket, ["A777 2026-11-02"]);
+  assert.equal(leitura.semanasDisponiveis?.length, 3);
+  const ausente = await lerTicketsComSessao(sessao, { buscar: portal.buscar, codigos: ["A777"], agora: QUARTA, semanaAlvo: { inicio: "2025-01-01", fim: "2025-01-08" } });
+  assert.equal(ausente.semana, null);
+  assert.match(ausente.falhas.A777, /não está mais na lista/);
+  assert.equal(portal.consultasDeTicket.length, 1);
+});
