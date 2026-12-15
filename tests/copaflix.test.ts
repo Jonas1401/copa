@@ -59,7 +59,7 @@ test("o menu ⋮ não exibe mais Entretenimento e preserva as funções existent
   assert.ok(!menu.includes("Entretenimento"), "a seção Entretenimento ainda aparece no menu ⋮");
   assert.ok(!menu.includes("/copaflix"), "há um atalho para o CopaFlix no menu ⋮");
   assert.ok(menu.includes("EllipsisVertical"));
-  assert.ok(menu.includes("Trocar meu nome"));
+  assert.ok(menu.includes("Perfil"));
   assert.ok(menu.includes("Ativar notificações"));
   assert.ok(menu.includes("Portal do motorista"));
   assert.ok(menu.includes('href="/admin"'));

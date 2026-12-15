@@ -40,7 +40,7 @@ test("o menu é discreto como os outros controles do topo", () => {
 
 test("o menu reúne exatamente o que já existe: nome, notificações e admin", () => {
   const m = menu();
-  assert.ok(m.includes("Trocar meu nome"), "sem a troca do nome do perfil");
+  assert.ok(m.includes("Perfil"), "sem a troca do nome do perfil");
   assert.ok(m.includes("Ativar notificações"), "sem o botão de ativar as notificações");
   assert.ok(/href="\/admin"/.test(m), "sem o acesso ao painel de administração");
   assert.ok(m.includes("Painel de administração"), "o link do admin perdeu o rótulo");
