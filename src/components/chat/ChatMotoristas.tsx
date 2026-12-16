@@ -58,6 +58,8 @@ export type MensagemChat = {
   mediaTipo?: string | null;
   mediaUrl?: string | null;
   duracaoSegundos?: number | null;
+  /** Versão da foto de perfil de quem enviou (null = sem foto). */
+  fotoVersao?: string | null;
   /** Curtidas com emoji (vêm junto na lista e atualizam no polling). */
   reacoes?: ReacaoChat[];
 };
@@ -144,7 +146,7 @@ function AvatarCopa({ tamanho = 42, classe = "", robo = false }: { tamanho?: num
   );
 }
 
-function AvatarMotorista({ nome, id, tamanho = 34 }: { nome: string; id: number; tamanho?: number }) {
+function AvatarMotorista({ nome, id, tamanho = 34, fotoVersao = null }: { nome: string; id: number; tamanho?: number; fotoVersao?: string | null }) {
   const iniciais = nome
     .trim()
     .split(/\s+/)
@@ -152,13 +154,31 @@ function AvatarMotorista({ nome, id, tamanho = 34 }: { nome: string; id: number;
     .map((parte) => parte[0]?.toUpperCase() ?? "")
     .join("") || "M";
   const fundo = FUNDOS_AVATAR[Math.abs(id) % FUNDOS_AVATAR.length];
+  // Foto de perfil de quem enviou; se falhar (ou a pessoa apagar), volta às iniciais.
+  const [falhouEm, setFalhouEm] = useState<string | null>(null);
+  const foto = fotoVersao && falhouEm !== fotoVersao
+    ? `/api/social/media/${id}?perfil=1&v=${encodeURIComponent(fotoVersao)}`
+    : null;
   return (
     <span
       aria-label={`Avatar de ${nome}`}
-      className="grid shrink-0 place-items-center rounded-full border border-white/15 font-display font-extrabold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.16)]"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 font-display font-extrabold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.16)]"
       style={{ width: tamanho, height: tamanho, background: fundo, fontSize: Math.max(11, tamanho * 0.34) }}
     >
-      {iniciais}
+      {foto ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={foto}
+            alt={`Foto de ${nome}`}
+            loading="lazy"
+            onError={() => setFalhouEm(fotoVersao)}
+            className="h-full w-full object-cover"
+          />
+        </>
+      ) : (
+        iniciais
+      )}
     </span>
   );
 }
@@ -1022,7 +1042,7 @@ export default function ChatMotoristas({
                   )}
                   {temFigurinha ? (
                     <div className={`flex w-full items-end gap-2 ${meu ? "flex-row-reverse" : ""}`}>
-                      <AvatarMotorista nome={mensagem.nome} id={mensagem.motoristaId} />
+                      <AvatarMotorista nome={mensagem.nome} id={mensagem.motoristaId} fotoVersao={mensagem.fotoVersao} />
                       <div
                         data-reacao-area
                         onDoubleClick={() => { if (motorista) void reagir(mensagem, "👍"); }}
@@ -1096,7 +1116,7 @@ export default function ChatMotoristas({
                     </div>
                   ) : (
                     <div className={`flex w-full items-end gap-2 ${meu ? "flex-row-reverse" : ""}`}>
-                      <AvatarMotorista nome={mensagem.nome} id={mensagem.motoristaId} />
+                      <AvatarMotorista nome={mensagem.nome} id={mensagem.motoristaId} fotoVersao={mensagem.fotoVersao} />
                       <div
                         style={larguraBolha}
                         data-reacao-area

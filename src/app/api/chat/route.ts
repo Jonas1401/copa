@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { comBanco, db } from "@/db";
 import { chatMensagens, motoristas } from "@/db/schema";
-import { garantirTabelas } from "@/lib/estado";
+import { garantirSocial } from "@/lib/social";
 import { notificarMensagemChat } from "@/lib/chat-push";
 import { listarReacoes, type ReacaoChat } from "@/lib/chat-reacoes";
 import { chatVisivel } from "@/lib/chat-politica";
@@ -28,7 +28,7 @@ type LinhaTela = Pick<
  * /api/chat/:id/media, permitindo que mensagens antigas continuem leves.
  * As curtidas (reacoes) vêm junto para a pílula aparecer já no 1º desenho.
  */
-const paraTela = (m: LinhaTela, reacoes?: ReacaoChat[]) => ({
+const paraTela = (m: LinhaTela, reacoes?: ReacaoChat[], fotoVersao?: string | null) => ({
   id: m.id,
   motoristaId: m.motoristaId,
   nome: m.nome,
@@ -39,8 +39,31 @@ const paraTela = (m: LinhaTela, reacoes?: ReacaoChat[]) => ({
   mediaUrl: m.mediaTipo ? `/api/chat/${m.id}/media` : null,
   duracaoSegundos: m.duracaoSegundos,
   criadoEm: m.criadoEm.toISOString(),
+  /** Versão da foto de perfil de quem enviou (null = avatar com iniciais). */
+  fotoVersao: fotoVersao ?? null,
   reacoes: reacoes ?? [],
 });
+
+/**
+ * Foto de perfil de quem enviou a mensagem (social_perfis): devolve a versão
+ * para a URL do avatar (?v=), que muda quando a pessoa troca a foto. Sem
+ * tabela ou sem foto → null e o avatar continua com as iniciais. Falha aqui
+ * nunca derruba a leitura do chat.
+ */
+async function fotosDosAutores(mensagens: { motoristaId: number }[]): Promise<Map<number, string>> {
+  const mapa = new Map<number, string>();
+  const ids = [...new Set(mensagens.map((m) => m.motoristaId))].filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return mapa;
+  try {
+    const lista = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+    const r = await db.execute(sql`SELECT motorista_id AS "motoristaId", atualizado_em AS "versao"
+      FROM social_perfis WHERE motorista_id IN (${lista})`);
+    for (const l of r.rows) mapa.set(Number(l.motoristaId), new Date(l.versao as string).toISOString());
+  } catch {
+    // Tabela ainda não criada neste banco: avatar continua com as iniciais.
+  }
+  return mapa;
+}
 
 const camposTela = {
   id: chatMensagens.id,
@@ -76,7 +99,7 @@ export async function GET(req: Request) {
 }
 
 async function lerChat(url: URL, cab: Record<string, string>) {
-  await comBanco(() => garantirTabelas());
+  await comBanco(() => garantirSocial());
 
   const contar = Number(url.searchParams.get("contar"));
   if (url.searchParams.has("contar")) {
@@ -103,14 +126,16 @@ async function lerChat(url: URL, cab: Record<string, string>) {
       .orderBy(asc(chatMensagens.id))
       .limit(100));
     const reacoes = await listarReacoes(novas.map((m) => m.id));
-    return NextResponse.json({ mensagens: novas.map((m) => paraTela(m, reacoes[m.id] ?? [])) }, { headers: cab });
+    const fotos = await fotosDosAutores(novas);
+    return NextResponse.json({ mensagens: novas.map((m) => paraTela(m, reacoes[m.id] ?? [], fotos.get(m.motoristaId))) }, { headers: cab });
   }
 
   const ultimas = await comBanco(() =>
     db.select(camposTela).from(chatMensagens).where(chatVisivel).orderBy(desc(chatMensagens.id)).limit(80),
   );
   const reacoes = await listarReacoes(ultimas.map((m) => m.id));
-  return NextResponse.json({ mensagens: ultimas.reverse().map((m) => paraTela(m, reacoes[m.id] ?? [])) }, { headers: cab });
+  const fotos = await fotosDosAutores(ultimas);
+  return NextResponse.json({ mensagens: ultimas.reverse().map((m) => paraTela(m, reacoes[m.id] ?? [], fotos.get(m.motoristaId))) }, { headers: cab });
 }
 
 // Freio contra enxurrada: até 8 mensagens por minuto por motorista.
@@ -181,7 +206,7 @@ function nomeSeguro(nome: string) {
 
 export async function POST(req: Request) {
   try {
-    await comBanco(() => garantirTabelas());
+    await comBanco(() => garantirSocial());
   } catch (erro) {
     console.error("[chat] banco indisponível ao enviar:", erro instanceof Error ? erro.message : erro);
     return NextResponse.json(
@@ -308,8 +333,9 @@ async function registrarMensagem(req: Request) {
     tipo === "figurinha" ? { notificacao: { corpo: pushFigurinhaEnviada(nova.texto.replace(/^🎨\s*/, "")) } } : {},
   ).catch(() => null);
 
+  const fotos = await fotosDosAutores([nova]);
   return NextResponse.json(
-    { mensagem: paraTela(nova), push: push ? { enviadas: push.enviadas, aparelhos: push.assinaturas } : null },
+    { mensagem: paraTela(nova, undefined, fotos.get(nova.motoristaId)), push: push ? { enviadas: push.enviadas, aparelhos: push.assinaturas } : null },
     { status: 201 },
   );
 }

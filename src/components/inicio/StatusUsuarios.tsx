@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound } from "lucide-react";
+import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart } from "lucide-react";
 
 import { agruparStatus, horarioStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
@@ -11,6 +11,8 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const [preview, setPreview] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [curtindo, setCurtindo] = useState(false);
+  const [vendoCurtidas, setVendoCurtidas] = useState(false);
   const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toque = useRef<number | null>(null);
@@ -49,18 +51,25 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const indice = visiveis.findIndex((s) => s.id === atual);
   const s = visiveis[indice];
   function mover(delta: number) {
+    setVendoCurtidas(false);
     setAtual(visiveis[indice + delta]?.id ?? null);
   }
+  useEffect(() => {
+    if (atual === null) setVendoCurtidas(false);
+  }, [atual]);
   useEffect(() => {
     if (atual === null && !arquivo) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape" && !ocupado) { setAtual(null); setArquivo(null); }
+      if (e.key === "Escape" && !ocupado) {
+        if (vendoCurtidas) { setVendoCurtidas(false); return; }
+        setAtual(null); setArquivo(null);
+      }
     }
     window.addEventListener("keydown", tecla);
     return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", tecla); };
-  }, [atual, arquivo, ocupado]);
+  }, [atual, arquivo, ocupado, vendoCurtidas]);
   async function publicar() {
     if (!arquivo || ocupado) return;
     setOcupado(true); setErro("");
@@ -82,6 +91,19 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       setAtual(null); await carregar();
     } catch { setErro("Não foi possível apagar. Tente novamente."); }
     finally { setOcupado(false); }
+  }
+  /** ❤️ no status de alguém: uma curtida por pessoa; tocar de novo descurte. */
+  async function curtir() {
+    if (!s || curtindo || s.motoristaId === motoristaId) return;
+    setCurtindo(true); setErro("");
+    try {
+      const r = await fetch("/api/social/curtidas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statusId: s.id }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.erro);
+      const curtiu = !!d.curtiu;
+      setLista((prev) => prev.map((x) => (x.id === s.id ? { ...x, curtiu } : x)));
+    } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível curtir agora."); }
+    finally { setCurtindo(false); }
   }
   function escolherArquivo() { setErro(""); input.current?.click(); }
   const circulo = "grid h-[clamp(3.75rem,15vw,5.75rem)] w-[clamp(3.75rem,15vw,5.75rem)] place-items-center rounded-full border-[3px] border-ciano bg-[#071A28] p-[3px] shadow-[0_0_10px_rgba(0,184,188,0.18)]";
@@ -131,9 +153,36 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       <div className="flex items-center gap-3 p-4"><div className="flex-1"><p className="font-bold">{s.nome}</p><p className="text-xs text-white/60">{new Date(s.criadoEm).toLocaleString("pt-BR")}</p></div>{s.motoristaId === motoristaId && <button disabled={ocupado} onClick={() => void apagar()} aria-label="Apagar meu status" className="p-3"><Trash2 size={20} /></button>}<button autoFocus aria-label="Fechar status" onClick={() => setAtual(null)} className="p-3"><X /></button></div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center" onTouchStart={(e) => { toque.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (toque.current !== null) { const d = e.changedTouches[0].clientX - toque.current; if (Math.abs(d) > 55) mover(d < 0 ? 1 : -1); } toque.current = null; }}>
         {s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onEnded={() => mover(1)} /> : <img src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} className="h-full w-full object-contain" />}
+        <div className="absolute bottom-4 right-4 z-10">
+          {s.motoristaId === motoristaId ? (
+            <button type="button" onClick={() => setVendoCurtidas(true)} aria-label="Ver quem curtiu meu status" className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-sm font-bold text-white backdrop-blur">
+              <Heart size={19} className="text-red-500" fill="currentColor" strokeWidth={2.5} />
+              <span>{s.curtidas ?? 0}</span>
+            </button>
+          ) : (
+            <button type="button" onClick={() => void curtir()} disabled={curtindo} aria-label={s.curtiu ? "Remover curtida do status" : "Curtir este status"} title={s.curtiu ? "Remover curtida" : "Curtir este status"} className="grid h-12 w-12 place-items-center rounded-full bg-black/55 backdrop-blur">
+              <Heart size={24} strokeWidth={2.5} className={s.curtiu ? "text-red-500" : "text-white"} fill={s.curtiu ? "currentColor" : "none"} />
+            </button>
+          )}
+        </div>
       </div>
       {erro && <p role="alert" className="p-2 text-red-300">{erro}</p>}
       <div className="flex items-center justify-between p-4"><button className={botao} aria-label="Status anterior" disabled={indice === 0} onClick={() => mover(-1)}><ChevronLeft /></button><span className="text-sm">{indice + 1} / {visiveis.length} · Arraste para o lado</span><button className={botao} aria-label="Próximo status" onClick={() => mover(1)}><ChevronRight /></button></div>
+    </div>}
+    {vendoCurtidas && s && s.motoristaId === motoristaId && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Curtidas do meu status" onClick={() => setVendoCurtidas(false)}>
+      <div className="w-full max-w-md rounded-3xl bg-[#102733] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold"><Heart size={20} className="text-red-500" fill="currentColor" strokeWidth={2.5} />Curtidas ({s.curtidas ?? 0})</h2>
+          <button type="button" aria-label="Fechar lista de curtidas" onClick={() => setVendoCurtidas(false)} className="p-2"><X size={20} /></button>
+        </div>
+        {(s.curtidores ?? []).length ? <ul className="mt-3 max-h-[50dvh] space-y-2 overflow-y-auto pr-1">
+          {(s.curtidores ?? []).map((c) => <li key={c.motoristaId} className="flex items-center gap-2 text-sm">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ciano/20 text-base font-bold text-ciano">{c.nome.charAt(0).toUpperCase()}</span>
+            <span className="truncate">{c.nome}</span>
+            <Heart size={15} className="ml-auto shrink-0 text-red-500" fill="currentColor" />
+          </li>)}
+        </ul> : <p className="mt-3 text-sm text-white/70">Ninguém curtiu ainda. Assim que alguém curtir, o nome aparece aqui.</p>}
+      </div>
     </div>}
   </section>;
 }
