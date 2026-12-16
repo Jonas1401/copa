@@ -10,7 +10,14 @@ export async function GET() {
   const m = await motoristaDaSessao();
   if (!m) return naoAutorizadoMotorista();
   const r = await db.execute(sql`SELECT s.id, s.motorista_id AS "motoristaId", m.nome, s.tipo,
-    s.criado_em AS "criadoEm", s.expira_em AS "expiraEm", p.atualizado_em AS "fotoVersao"
+    s.criado_em AS "criadoEm", s.expira_em AS "expiraEm", p.atualizado_em AS "fotoVersao",
+    EXISTS(SELECT 1 FROM social_curtidas c WHERE c.status_id=s.id AND c.motorista_id=${m.id}) AS "curtiu",
+    CASE WHEN s.motorista_id=${m.id}
+      THEN (SELECT count(*)::int FROM social_curtidas c WHERE c.status_id=s.id) END AS "curtidas",
+    CASE WHEN s.motorista_id=${m.id} THEN (
+      SELECT json_agg(json_build_object('motoristaId', c.motorista_id, 'nome', m2.nome) ORDER BY c.criado_em)
+      FROM social_curtidas c JOIN motoristas m2 ON m2.id=c.motorista_id WHERE c.status_id=s.id
+    ) END AS "curtidores"
     FROM social_status s JOIN motoristas m ON m.id=s.motorista_id
     LEFT JOIN social_perfis p ON p.motorista_id=m.id
     WHERE s.expira_em > now() ORDER BY s.criado_em DESC`);

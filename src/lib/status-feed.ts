@@ -1,6 +1,13 @@
+/** Quem curtiu um status, na ordem em que curtiu. Só o dono do status recebe. */
+export type QuemCurtiu = { motoristaId: number; nome: string };
+
 export type StatusPublicacao = {
   id: number; motoristaId: number; nome: string; tipo: string;
   criadoEm: string; expiraEm: string; fotoVersao: string | null;
+  /** O ESTADO da curtida de quem está vendo (vem para todos). */
+  curtiu?: boolean;
+  /** Total e nomes: preenchidos APENAS nas publicações do próprio motorista. */
+  curtidas?: number | null; curtidores?: QuemCurtiu[] | null;
 };
 /** Um círculo por pessoa, com suas publicações na ordem em que foram enviadas. */
 export function agruparStatus(lista: StatusPublicacao[], agora = Date.now()) {
