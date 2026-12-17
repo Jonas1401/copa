@@ -11,6 +11,7 @@ import {
   BellOff,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
@@ -52,10 +53,12 @@ import { LOGO } from "@/lib/logo";
 import { chamadaDoAvisoDeSaida, foraDaFilaPeloPortal, seloDoPortal } from "@/lib/portal-selo";
 import { cardDaFila } from "@/lib/fila-card";
 import { LETRA_DA_SEGUNDA_LINHA, SELO, VAO_NUMERO_SELO, letraDoSaldo, medidasDoSelo, monitorEmDia } from "@/lib/cartao-inicio";
-import { FALTA_PORCENTAGEM, cartaoDoTicket, saldoDoInicio } from "@/lib/ticket-card";
+import { FALTA_PORCENTAGEM, cartaoDoTicket, rotuloDaSemana, saldoDoInicio, textoDeViagens } from "@/lib/ticket-card";
+import type { ViagensDaSemana } from "@/lib/portal-ticket";
 import { brl } from "@/lib/frete";
 import { lerGanhosOcultos, salvarGanhosOcultos } from "@/lib/ocultar-ganhos";
 import { useResumoDoTicket } from "@/components/consulta/useResumoDoTicket";
+import { ViagensDoPonto } from "@/components/consulta/ConsultaPontoApp";
 
 
 /* ------------------------------------------------------------------ base */
@@ -828,6 +831,70 @@ export default function MonitorApp({ inicial }: { inicial: EstadoDTO }) {
   const [perfilPronto, setPerfilPronto] = useState(false);
   // Saldo de Ganhos do motorista deste aparelho (só consulta quem tem cadastro).
   const ticket = useResumoDoTicket(motoristaId !== null, 60_000, motoristaId);
+
+  /* Semanas anteriores → tocar num resultado abre a LISTA de viagens da semana
+     (o mesmo formato do relatório do portal) e o arraste para o lado troca de
+     semana. As viagens vêm sob demanda: o resumo de minuto em minuto continua
+     leve, só com os totais. */
+  const semanasAnteriores = useMemo(() => ticket.resumo?.historico ?? [], [ticket.resumo]);
+  const [semanaAberta, setSemanaAberta] = useState<number | null>(null);
+  const [viagensDaSemana, setViagensDaSemana] = useState<ViagensDaSemana | null>(null);
+  const [carregandoViagens, setCarregandoViagens] = useState(false);
+  const [erroViagens, setErroViagens] = useState("");
+  const viagensGuardadas = useRef(new Map<string, ViagensDaSemana>());
+  const pedidoViagens = useRef(0);
+  const arrasteSemana = useRef<number | null>(null);
+  const abrirSemana = useCallback(
+    async (indice: number) => {
+      const periodo = semanasAnteriores[indice]?.semana;
+      if (!periodo) return;
+      setSemanaAberta(indice);
+      setErroViagens("");
+      const guardado = viagensGuardadas.current.get(periodo.inicio);
+      if (guardado) {
+        pedidoViagens.current += 1;
+        setViagensDaSemana(guardado);
+        setCarregandoViagens(false);
+        return;
+      }
+      const pedido = ++pedidoViagens.current;
+      setViagensDaSemana(null);
+      setCarregandoViagens(true);
+      try {
+        const r = await fetch(`/api/tickets?viagens=${encodeURIComponent(periodo.inicio)}`, { cache: "no-store" });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.erro || "Não foi possível carregar as viagens.");
+        // Resposta de uma semana que já não está mais na tela: fica de fora.
+        if (pedido !== pedidoViagens.current) return;
+        viagensGuardadas.current.set(periodo.inicio, d as ViagensDaSemana);
+        setViagensDaSemana(d as ViagensDaSemana);
+      } catch (e) {
+        if (pedido !== pedidoViagens.current) return;
+        setErroViagens(e instanceof Error ? e.message : "Não foi possível carregar as viagens.");
+      } finally {
+        if (pedido === pedidoViagens.current) setCarregandoViagens(false);
+      }
+    },
+    [semanasAnteriores],
+  );
+  /** Arraste para o lado (ou as setas do rodapé): semana anterior/próxima da lista. */
+  const moverSemana = useCallback(
+    (delta: number) => {
+      if (semanaAberta === null) return;
+      const alvo = semanaAberta + delta;
+      if (alvo < 0 || alvo >= semanasAnteriores.length) return;
+      void abrirSemana(alvo);
+    },
+    [semanaAberta, semanasAnteriores.length, abrirSemana],
+  );
+  useEffect(() => {
+    if (semanaAberta === null) return;
+    const fechar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSemanaAberta(null);
+    };
+    window.addEventListener("keydown", fechar);
+    return () => window.removeEventListener("keydown", fechar);
+  }, [semanaAberta]);
 
   const [entrando, setEntrando] = useState(false);
   const [erroEntrada, setErroEntrada] = useState("");
@@ -1720,13 +1787,20 @@ export default function MonitorApp({ inicial }: { inicial: EstadoDTO }) {
                   <div className="mt-2 border-t border-[#183341] pt-2">
                     <p className="text-xs text-gelo/70">Semanas anteriores · arraste para o lado</p>
                     <div className="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2" aria-label="Saldos das semanas anteriores">
-                      {ticket.resumo?.historico?.map((h) => (
-                        <div key={h.semana.inicio} className="min-w-[85%] snap-start rounded-xl bg-white/5 p-3 text-sm text-gelo">
-                          <p className="font-bold">{h.semana.inicio.split("-").reverse().join("/")} a {h.semana.fim.split("-").reverse().join("/")}</p>
-                          <p className="mt-1 text-ouro">Total: {ganhosOcultos ? "*****" : h.conta.comissao === null ? FALTA_PORCENTAGEM : brl(h.conta.comissao)}</p>
-                          {!h.completo && <p className="text-xs text-ambar">Soma parcial · aguardando leitura dos demais pontos</p>}
-                          {h.pontos.map((p) => <p key={p.codigo} className="mt-1 text-xs text-gelo/75">{p.codigo}: {ganhosOcultos ? "*****" : !p.conta ? "Aguardando leitura" : p.conta.comissao === null ? FALTA_PORCENTAGEM : brl(p.conta.comissao)}</p>)}
-                        </div>
+                      {semanasAnteriores.map((h, i) => (
+                        <button
+                          type="button"
+                          key={h.semana.inicio}
+                          onClick={() => void abrirSemana(i)}
+                          aria-label={`Ver as viagens de ${rotuloDaSemana(h.semana)}`}
+                          className="min-w-[85%] snap-start rounded-xl bg-white/5 p-3 text-left text-sm text-gelo"
+                        >
+                          <span className="block font-bold">{h.semana.inicio.split("-").reverse().join("/")} a {h.semana.fim.split("-").reverse().join("/")}</span>
+                          <span className="mt-1 block text-ouro">Total: {ganhosOcultos ? "*****" : h.conta.comissao === null ? FALTA_PORCENTAGEM : brl(h.conta.comissao)}</span>
+                          {!h.completo && <span className="block text-xs text-ambar">Soma parcial · aguardando leitura dos demais pontos</span>}
+                          {h.pontos.map((p) => <span key={p.codigo} className="mt-1 block text-xs text-gelo/75">{p.codigo}: {ganhosOcultos ? "*****" : !p.conta ? "Aguardando leitura" : p.conta.comissao === null ? FALTA_PORCENTAGEM : brl(p.conta.comissao)}</span>)}
+                          <span className="mt-2 flex items-center gap-1 text-[12px] font-bold text-ciano">Ver viagens <ChevronRight size={14} aria-hidden /></span>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -2058,6 +2132,104 @@ export default function MonitorApp({ inicial }: { inicial: EstadoDTO }) {
                 else setPainelNotif(null);
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Semanas anteriores → a lista de viagens da semana no formato do relatório
+          do portal. Arraste para o lado (ou use as setas) para trocar de semana. */}
+      {semanaAberta !== null && semanasAnteriores[semanaAberta] && (
+        <div
+          className="fixed inset-0 z-[65] flex items-end justify-center bg-abismo/85 backdrop-blur-md sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Viagens de ${rotuloDaSemana(semanasAnteriores[semanaAberta].semana)}`}
+          onClick={(e) => e.target === e.currentTarget && setSemanaAberta(null)}
+        >
+          <div className="largura-aparelho flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] border border-[#183341] bg-[#0A1F2D] shadow-[0_-20px_80px_-20px_rgba(0,184,188,0.35)] sm:rounded-[30px]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#183341] px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-[15px] font-extrabold tracking-[0.03em] text-white uppercase">Viagens do ponto</h2>
+                <p className="tabular truncate text-[13px] text-gelo/70">{rotuloDaSemana(semanasAnteriores[semanaAberta].semana)}</p>
+              </div>
+              <button type="button" aria-label="Fechar viagens" onClick={() => setSemanaAberta(null)} className="shrink-0 p-2">
+                <X size={20} />
+              </button>
+            </div>
+            <div
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+              onTouchStart={(e) => { arrasteSemana.current = e.touches[0].clientX; }}
+              onTouchEnd={(e) => {
+                if (arrasteSemana.current !== null) {
+                  const d = e.changedTouches[0].clientX - arrasteSemana.current;
+                  if (Math.abs(d) > 55) moverSemana(d < 0 ? 1 : -1);
+                }
+                arrasteSemana.current = null;
+              }}
+            >
+              {carregandoViagens && <p className="py-8 text-center text-sm text-gelo/70">Carregando as viagens…</p>}
+              {!carregandoViagens && erroViagens && (
+                <p role="alert" className="py-8 text-center text-sm text-red-300">
+                  {erroViagens}{" "}
+                  <button type="button" onClick={() => void abrirSemana(semanaAberta)} className="font-bold underline">Tentar de novo</button>
+                </p>
+              )}
+              {!carregandoViagens && !erroViagens && viagensDaSemana && (
+                <>
+                  {viagensDaSemana.pontos.every((p) => !p.viagens?.length) && (
+                    <p className="py-8 text-center text-sm text-gelo/70">Nenhuma viagem registrada nesta semana.</p>
+                  )}
+                  <ul className="space-y-2">
+                    {viagensDaSemana.pontos.filter((p) => p.viagens?.length).map((p) => (
+                      <li key={p.codigo} className="rounded-[18px] border border-[#183341]/70 bg-[#071A28]/70 px-3.5 py-3">
+                        <div className="flex items-baseline gap-2">
+                          <span className="tabular font-display text-[18px] leading-tight font-extrabold text-ciano">{p.codigo}</span>
+                          <span className="text-[13.5px] font-semibold text-gelo/85">{textoDeViagens((p.viagens ?? []).length).toLowerCase()}</span>
+                        </div>
+                        {p.conta && (
+                          <span className="tabular mt-0.5 block text-[13px] text-gelo/80">
+                            <span className="inline-block">
+                              Bruto <span className="font-bold text-white">{ganhosOcultos ? "*****" : brl(p.conta.bruto)}</span> ·&nbsp;
+                            </span>
+                            {p.conta.comissao === null || p.porcentagem === null ? (
+                              <span className="inline-block font-bold text-ambar">falta a % deste ponto</span>
+                            ) : (
+                              <span className="inline-block">
+                                Comissão <span className="font-bold text-ouro">{ganhosOcultos ? "*****" : brl(p.conta.comissao)}</span>
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        <ViagensDoPonto p={p} ocultar={ganhosOcultos} />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-[#183341] px-4 py-3">
+              <button
+                type="button"
+                disabled={semanaAberta <= 0}
+                onClick={() => moverSemana(-1)}
+                aria-label="Semana mais recente"
+                className="flex items-center gap-1 rounded-full border border-[#183341] px-3 py-1.5 text-[13px] font-bold text-gelo disabled:opacity-40"
+              >
+                <ChevronLeft size={16} /> Recente
+              </button>
+              <span className="tabular text-center text-[11.5px] leading-tight text-gelo/60">
+                Arraste para o lado<br />{semanaAberta + 1} de {semanasAnteriores.length}
+              </span>
+              <button
+                type="button"
+                disabled={semanaAberta >= semanasAnteriores.length - 1}
+                onClick={() => moverSemana(1)}
+                aria-label="Semana mais antiga"
+                className="flex items-center gap-1 rounded-full border border-[#183341] px-3 py-1.5 text-[13px] font-bold text-gelo disabled:opacity-40"
+              >
+                Antiga <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
         </div>
       )}

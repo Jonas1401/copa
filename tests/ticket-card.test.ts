@@ -365,7 +365,7 @@ test("a tabela de viagens: o peso nunca encosta no valor, e em tela estreita nad
   for (const celula of numeros.filter((c) => c.startsWith("<td"))) assert.match(celula, /whitespace-nowrap/, `número que pode quebrar no meio: ${celula}`);
   // Com menos de 360 px a coluna Valor some (cabeçalho, viagem e total) e o valor por tonelada desce para baixo do peso.
   assert.equal((tabela.match(/className="hidden [^"]*min-\[360px\]:table-cell"/g) ?? []).length, 3);
-  assert.match(tabela, /<span className="block">\{toneladas\(v\.quant\)\}<\/span>\s*<span className="block [^"]*min-\[360px\]:hidden">× \{num\(v\.valor\)\}<\/span>/);
+  assert.match(tabela, /<span className="block">\{toneladas\(v\.quant\)\}<\/span>\s*<span className="block [^"]*min-\[360px\]:hidden">× \{ocultar \? "\*\*\*\*\*" : num\(v\.valor\)\}<\/span>/);
   // Na lista de pontos, o bruto e a comissão quebram como blocos inteiros: o valor nunca fica longe do rótulo.
   assert.match(tela, /<span className="inline-block">\s*Bruto <span className="font-bold text-white">\{brl\(p\.conta\.bruto\)\}<\/span> ·&nbsp;\s*<\/span>/);
   assert.match(tela, /<span className="inline-block">\s*Comissão\{varios \? ` \$\{num\(p\.porcentagem\)\}%` : ""\} <span className="font-bold text-ouro">\{brl\(p\.conta\.comissao\)\}<\/span>\s*<\/span>/);
@@ -462,8 +462,12 @@ test("a rota /api/tickets é só do próprio motorista e nunca faz login no port
   assert.deepEqual(verbos.map((v) => v.slice(0, v.indexOf("("))), ["GET", "POST", "PUT", "DELETE"]);
   for (const v of verbos) {
     assert.match(v, /const m = await motoristaDaSessao\(\);\s+if \(!m\) return naoAutorizadoMotorista\(\);/, v.slice(0, 20));
-    // …e só usa o id da sessão: nunca um id vindo do pedido.
-    assert.ok(!/corpo\?\.(motoristaId|id)\b|searchParams/.test(v), v.slice(0, 20));
+    // …e só usa o id da sessão: nunca um id vindo do pedido. O único parâmetro
+    // da URL é a SEMANA pedida em “?viagens=” (data validada na lib, sem id nenhum).
+    assert.ok(!/corpo\?\.(motoristaId|id)\b/.test(v), v.slice(0, 20));
+    for (const parametro of v.matchAll(/searchParams\.get\("([^"]+)"\)/g)) {
+      assert.equal(parametro[1], "viagens", v.slice(0, 20));
+    }
   }
   assert.match(rota, /"Cache-Control": "private, no-store"/);
   // A porcentagem só é salva para os pontos que ESTE motorista tem no app (a lista vem do banco, pelo id da sessão).
