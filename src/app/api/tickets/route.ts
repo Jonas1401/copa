@@ -11,6 +11,7 @@ import {
   resumoDoTicket,
   salvarPorcentagensDoTicket,
   ticketLigado,
+  viagensDaSemanaAnterior,
   type LeituraDoTicket,
   type ResumoDoTicket,
 } from "@/lib/portal-ticket";
@@ -68,6 +69,13 @@ export async function GET(req: Request) {
   await garantirTabelasPortal();
   const m = await motoristaDaSessao();
   if (!m) return naoAutorizadoMotorista();
+  // ?viagens=AAAA-MM-DD → a lista de UMA semana anterior (toca em “Semanas anteriores”).
+  const semanaPedida = new URL(req.url).searchParams.get("viagens");
+  if (semanaPedida !== null) {
+    const detalhe = await viagensDaSemanaAnterior(m.id, semanaPedida);
+    if (!detalhe) return NextResponse.json({ erro: "Semana não encontrada." }, { status: 404, headers: CAB });
+    return NextResponse.json(detalhe, { headers: CAB });
+  }
   return NextResponse.json(paraATela(req, await resumoDoTicket(m.id)), { headers: CAB });
 }
 

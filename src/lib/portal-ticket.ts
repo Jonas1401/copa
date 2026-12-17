@@ -677,6 +677,61 @@ export async function resumoDoTicket(motoristaId: number, agora = Date.now()): P
   };
 }
 
+export type ViagensDaSemana = {
+  semana: { inicio: string; fim: string };
+  pontos: PontoDoResumo[];
+  conta: ContaDoTicket;
+  completo: boolean;
+};
+
+/**
+ * As viagens guardadas de UMA semana anterior — a lista “Viagens do ponto” que
+ * abre ao tocar num resultado de “Semanas anteriores”. Só do próprio motorista
+ * e só do que já foi lido no portal; semana desconhecida ou nunca lida → null.
+ * O histórico leve (sem as linhas) continua saindo no resumo normal: as
+ * viagens vêm só quando a tela pede, para o GET de minuto em minuto não
+ * carregar todas as semanas.
+ */
+export async function viagensDaSemanaAnterior(motoristaId: number, semanaInicio: string): Promise<ViagensDaSemana | null> {
+  if (!temBancoConfigurado || !/^\d{4}-\d{2}-\d{2}$/.test(semanaInicio)) return null;
+  await garantirTabelasPortal();
+  const linhas = await comBanco(() =>
+    db.select().from(portalTickets).where(and(eq(portalTickets.motoristaId, motoristaId), eq(portalTickets.semanaInicio, semanaInicio))),
+  );
+  if (!linhas.some((l) => l.lidoEm)) return null;
+  const codigos = await codigosDoMotorista(motoristaId);
+  const config = await configDoTicket(motoristaId, codigos);
+  const porcentagens = config?.porcentagens ?? {};
+  const pontoDe = (codigo: string): PontoDoResumo => {
+    const linha = linhas.find((l) => l.codigo === codigo);
+    const viagens = linha?.lidoEm ? viagensValidas(linha.lancamentos) : null;
+    const porcentagem = porcentagens[codigo] ?? null;
+    return {
+      codigo,
+      porcentagem,
+      viagens,
+      conta: viagens ? contaDoPonto(viagens, porcentagem) : null,
+      lidoEm: viagens && linha?.lidoEm ? linha.lidoEm.toISOString() : null,
+      tentativaEm: linha?.tentativaEm ? linha.tentativaEm.toISOString() : null,
+      erro: linha?.erro ?? null,
+    };
+  };
+  // Os pontos do app na ordem deles; um ponto que saiu do cadastro mas tem
+  // viagens guardadas nesta semana entra junto — a lista é do período.
+  const pontos = [
+    ...codigos.map(pontoDe),
+    ...linhas.filter((l) => !codigos.includes(l.codigo)).map((l) => pontoDe(l.codigo)),
+  ];
+  const primeira = linhas[0];
+  if (!primeira) return null;
+  return {
+    semana: { inicio: primeira.semanaInicio, fim: primeira.semanaFim },
+    pontos,
+    conta: saldoDosPontos(pontos),
+    completo: pontos.length > 0 && pontos.every((p) => p.conta !== null),
+  };
+}
+
 /* --------------------------------------------------- painel do administrador */
 
 export type SaudeDoTicket = {

@@ -45,8 +45,8 @@ function Bloco({ children, className = "" }: { children: React.ReactNode; classN
   return <section className={`painel p-4 ${className}`}>{children}</section>;
 }
 
-/** As viagens de um ponto: uma linha por viagem, com o frete (Quant × Valor) de cada uma. */
-function ViagensDoPonto({ p }: { p: PontoDoResumo }) {
+/** As viagens de um ponto: uma linha por viagem, com o frete (Quant × Valor) de cada uma. `ocultar` cobre o dinheiro quando o olho dos ganhos está fechado (o peso continua visível). */
+export function ViagensDoPonto({ p, ocultar = false }: { p: PontoDoResumo; ocultar?: boolean }) {
   const viagens = p.viagens ?? [];
   if (!viagens.length) {
     return <p className="mt-3 rounded-[14px] border border-[#183341]/70 bg-[#071A28]/70 px-3 py-2.5 text-[13.5px] text-gelo/80">Nenhuma viagem lançada nesta semana.</p>;
@@ -78,10 +78,10 @@ function ViagensDoPonto({ p }: { p: PontoDoResumo }) {
               </td>
               <td className="py-2 pl-2 text-right whitespace-nowrap text-white">
                 <span className="block">{toneladas(v.quant)}</span>
-                <span className="block text-[11px] leading-tight text-gelo/60 min-[360px]:hidden">× {num(v.valor)}</span>
+                <span className="block text-[11px] leading-tight text-gelo/60 min-[360px]:hidden">× {ocultar ? "*****" : num(v.valor)}</span>
               </td>
-              <td className="hidden py-2 pl-2 text-right whitespace-nowrap text-white min-[360px]:table-cell">{num(v.valor)}</td>
-              <td className="py-2 pr-3 pl-2 text-right font-bold whitespace-nowrap text-white">{brl(v.quant * v.valor)}</td>
+              <td className="hidden py-2 pl-2 text-right whitespace-nowrap text-white min-[360px]:table-cell">{ocultar ? "*****" : num(v.valor)}</td>
+              <td className="py-2 pr-3 pl-2 text-right font-bold whitespace-nowrap text-white">{ocultar ? "*****" : brl(v.quant * v.valor)}</td>
             </tr>
           ))}
         </tbody>
@@ -91,7 +91,7 @@ function ViagensDoPonto({ p }: { p: PontoDoResumo }) {
               <td className="py-2.5 pl-3 text-gelo/80">Total</td>
               <td className="py-2.5 pl-2 text-right whitespace-nowrap text-white">{toneladas(p.conta.toneladas)}</td>
               <td className="hidden min-[360px]:table-cell" />
-              <td className="py-2.5 pr-3 pl-2 text-right whitespace-nowrap text-white">{brl(p.conta.bruto)}</td>
+              <td className="py-2.5 pr-3 pl-2 text-right whitespace-nowrap text-white">{ocultar ? "*****" : brl(p.conta.bruto)}</td>
             </tr>
           </tfoot>
         )}
