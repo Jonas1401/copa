@@ -182,6 +182,8 @@ const ICONES_SVG = {
     `<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z" fill="none" stroke="${cor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`,
   chat: (cor) =>
     `<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.1" fill="${cor}"/><circle cx="12" cy="10" r="1.1" fill="${cor}"/><circle cx="15" cy="10" r="1.1" fill="${cor}"/>`,
+  status: (cor) =>
+    `<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z" fill="none" stroke="${cor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`,
   navios: (cor) =>
     `<path d="M2 20c2 0 3-1 5-1s3 1 5 1 3-1 5-1 3 1 5 1" fill="none" stroke="${cor}" stroke-width="2" stroke-linecap="round"/><path d="M4 17 3 11l9-4 9 4-1 6" fill="none" stroke="${cor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3v4M8 9V6h8v3" fill="none" stroke="${cor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
   saldo: (cor) =>
@@ -193,7 +195,7 @@ const ICONES_SVG = {
 };
 
 /**
- * Os nove recursos, na mesma ordem da mensagem (`BENEFICIOS` em src/lib/compartilhar.ts).
+ * Os dez recursos, na mesma ordem da mensagem (`BENEFICIOS` em src/lib/compartilhar.ts).
  * `rotulo` vai nas artes 1200×630, `longo` na arte de status; `detalhe` aparece ao lado
  * do rótulo quando o recurso ocupa a largura das duas colunas (ver `gradeRecursosSvg`).
  */
@@ -205,6 +207,7 @@ const RECURSOS_ARTE = [
   { icone: "mecanico", cor: TEMA.ciano, fundo: TEMA.painel, rotulo: "Mecânico com IA", longo: "Assistente mecânico inteligente com IA" },
   { icone: "contatos", cor: TEMA.verde, fundo: TEMA.verdeEscuro, rotulo: "Contatos úteis", longo: "Contatos e informações úteis" },
   { icone: "chat", cor: TEMA.ouro, fundo: TEMA.painel, rotulo: "Chat de motoristas", longo: "Chat entre motoristas do porto" },
+  { icone: "status", cor: TEMA.ciano, fundo: TEMA.painel, rotulo: "Status com curtidas", longo: "Status com curtidas: veja quem curtiu" },
   { icone: "navios", cor: TEMA.azul, fundo: TEMA.painel, rotulo: "Navios fertilizantes", longo: "Atracação dos navios de fertilizantes" },
   {
     icone: "saldo",
@@ -552,7 +555,7 @@ async function gerarStatus() {
   const logo = await logoBase64();
   const qr = await qrBase64(310);
 
-  // Nove linhas no espaço que era de oito (de 650 a 1340; o painel do QR começa em 1372).
+  // Dez linhas no espaço de antes (de 650 a 1418; o painel do QR desce para 1440 — cabe até 1920).
   const listaRecursos = RECURSOS_ARTE.map((r, i) => {
     const py = 650 + i * 78;
     return `<g transform="translate(84 ${py})">
@@ -589,11 +592,11 @@ async function gerarStatus() {
 
   <rect x="370" y="588" width="340" height="5" rx="2.5" fill="url(#fileteStatus)"/>
 
-  <!-- 9 recursos em cartões Dark Navy -->
+  <!-- 10 recursos em cartões Dark Navy -->
   ${listaRecursos}
 
   <!-- Painel QR Code + chamada -->
-  <g transform="translate(84 1372)">
+  <g transform="translate(84 1440)">
     <rect width="912" height="378" rx="30" fill="${TEMA.cartao}" stroke="${TEMA.borda}" stroke-width="2"/>
     <rect x="32" y="34" width="310" height="310" rx="22" fill="#ffffff"/>
     <image x="44" y="46" width="286" height="286" xlink:href="data:image/png;base64,${qr}"/>

@@ -40,6 +40,7 @@ const MENSAGEM_ESPERADA = [
   "🔧 Assistente mecânico inteligente com IA",
   "📲 Contatos e informações úteis",
   "💬 Chat para compartilhar informações com outros motoristas",
+  "❤️ Status com curtidas: compartilhe momentos do porto",
   "🚢 Informações sobre a atracação dos navios de fertilizantes",
   "💰 Saldo de Ganhos: viagens da semana e quanto você vai receber",
   "",
@@ -75,12 +76,16 @@ test("a mensagem começa pelo link do app, que aparece uma vez só", () => {
   assert.equal(outra.at(-1), "💙 *CopaLinks — Conectar • Facilitar • Evoluir.*");
 });
 
-test("a mensagem lista os nove recursos do aplicativo, com o Saldo de Ganhos", () => {
+test("a mensagem lista os dez recursos do aplicativo, com o Saldo de Ganhos", () => {
   const msg = mensagemCompartilhar(LINK);
-  assert.equal(BENEFICIOS.length, 9);
+  assert.equal(BENEFICIOS.length, 10);
   assert.equal(BENEFICIOS.at(-1)?.titulo, "Saldo de Ganhos: viagens da semana e quanto você vai receber");
   assert.ok(msg.includes("💰 Saldo de Ganhos: viagens da semana e quanto você vai receber"));
   assert.ok(DESCRICAO_CURTA.includes("saldo de ganhos"), "a descrição da prévia do link não fala do Saldo de Ganhos");
+  // As atualizações: status com curtidas na mensagem e na prévia, foto no chat e semanas anteriores.
+  assert.ok(msg.includes("❤️ Status com curtidas: compartilhe momentos do porto"));
+  assert.ok(DESCRICAO_CURTA.includes("status com curtidas"));
+  assert.ok(DESCRICAO_CURTA.includes("foto de perfil"));
   // cada recurso numa linha só, na ordem da lista, entre a chamada e o fecho
   const linhas = msg.split("\n");
   const primeiro = linhas.indexOf(`${BENEFICIOS[0].emoji} ${BENEFICIOS[0].titulo}`);

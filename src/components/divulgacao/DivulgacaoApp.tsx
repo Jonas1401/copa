@@ -15,6 +15,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Heart,
   MapPin,
   MessageCircle,
   MessagesSquare,
@@ -155,6 +156,7 @@ const ICONES_BENEFICIO = [
   Wrench,
   Phone,
   MessagesSquare,
+  Heart,
   Ship,
   Wallet,
 ];

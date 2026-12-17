@@ -1186,9 +1186,11 @@ O texto que o motorista manda no WhatsApp (botão **Compartilhar** na tela de
 início) e a página pública **/divulgacao** saem da **mesma lista** — em
 `src/lib/compartilhar.ts`:
 
-- `BENEFICIOS` — os nove recursos do app (monitoramento dos pontos, alertas,
-  tempo, frete, assistente mecânico com IA, contatos, chat, navios e Saldo de
-  Ganhos). É a fonte única: a mensagem e os cartões da página nunca divergem.
+- `BENEFICIOS` — os dez recursos do app (monitoramento dos pontos, alertas,
+  tempo, frete, assistente mecânico com IA, contatos, chat com foto de perfil,
+  status com curtidas, navios e Saldo de Ganhos — incluindo as viagens das
+  semanas anteriores). É a fonte única: a mensagem e os cartões da página nunca
+  divergem.
   Recurso novo entra aqui, ganha um ícone em `ICONES_BENEFICIO` (na página, na
   mesma posição) e uma linha em `RECURSOS_ARTE` (no script das artes).
 - `linhasDaMensagem(link)` — a mensagem linha a linha, com os trechos em

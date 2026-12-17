@@ -20,15 +20,15 @@ export const LINK_OFICIAL_APP = "https://copa-links.vercel.app/";
  * O `?v=` é o carimbo do conteúdo: mude o número sempre que a arte for gerada de
  * novo, senão o celular (e o WhatsApp) continuam com a imagem antiga guardada.
  */
-export const IMAGEM_COMPARTILHAR = "/images/compartilhar.jpg?v=3";
+export const IMAGEM_COMPARTILHAR = "/images/compartilhar.jpg?v=4";
 
 /** Imagem usada na página de divulgação (cartão de link e status do WhatsApp). */
-export const IMAGEM_DIVULGACAO = "/images/divulgacao-card.jpg?v=3";
-export const IMAGEM_STATUS = "/images/divulgacao-status.jpg?v=3";
+export const IMAGEM_DIVULGACAO = "/images/divulgacao-card.jpg?v=4";
+export const IMAGEM_STATUS = "/images/divulgacao-status.jpg?v=4";
 
 /** Descrição curta: aparece embaixo do título na prévia do link. */
 export const DESCRICAO_CURTA =
-  "Um aplicativo desenvolvido para facilitar o dia a dia dos motoristas no Porto de Paranaguá: monitoramento dos pontos da Copadubo, alertas, tempo, frete, assistente mecânico com IA, contatos, chat, navios de fertilizantes e saldo de ganhos.";
+  "Um aplicativo desenvolvido para facilitar o dia a dia dos motoristas no Porto de Paranaguá: monitoramento dos pontos da Copadubo, alertas, tempo, frete, assistente mecânico com IA, contatos, chat com foto de perfil, status com curtidas, navios de fertilizantes e saldo de ganhos.";
 
 /** Cabeçalho da mensagem. */
 export const CABECALHO_PROMO = "Conheça o CopaLinks!";
@@ -48,7 +48,7 @@ export const CHAMADA_LINK_PROMO = "Acesse e conheça:";
 export const ASSINATURA_PROMO = "CopaLinks — Conectar • Facilitar • Evoluir.";
 
 /**
- * Os nove recursos do app (emoji + título na mensagem + descrição na página de
+ * Os dez recursos do app (emoji + título na mensagem + descrição na página de
  * divulgação). A ordem é a da mensagem; as artes (`scripts/gerar-divulgacao.mjs`)
  * e os ícones da página (`ICONES_BENEFICIO`) seguem a mesma ordem.
  */
@@ -86,7 +86,12 @@ export const BENEFICIOS = [
   {
     emoji: "💬",
     titulo: "Chat para compartilhar informações com outros motoristas",
-    texto: "Converse em tempo real, mande áudios e troque avisos da rotina do porto.",
+    texto: "Converse em tempo real com a foto de perfil de quem enviou a mensagem, mande áudios e troque avisos da rotina do porto.",
+  },
+  {
+    emoji: "❤️",
+    titulo: "Status com curtidas: compartilhe momentos do porto",
+    texto: "Publique fotos e vídeos por 24 horas, curta o dos outros com um coração e veja quantas pessoas curtiram e quem curtiu o seu status.",
   },
   {
     emoji: "🚢",
@@ -96,7 +101,7 @@ export const BENEFICIOS = [
   {
     emoji: "💰",
     titulo: "Saldo de Ganhos: viagens da semana e quanto você vai receber",
-    texto: "Cadastre a sua porcentagem: o app lê os seus tickets no Portal do Motorista e faz a conta da comissão.",
+    texto: "Cadastre a sua porcentagem: o app lê os seus tickets no Portal do Motorista, faz a conta da comissão e mostra as viagens das semanas anteriores.",
   },
 ] as const;
 
