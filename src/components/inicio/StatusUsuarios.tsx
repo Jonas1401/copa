@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart } from "lucide-react";
 
-import { agruparStatus, horarioStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
+import { agruparStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
 export default function StatusUsuarios({ motoristaId }: { motoristaId: number | null }) {
   const [lista, setLista] = useState<Status[]>([]);
@@ -106,28 +106,38 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     finally { setCurtindo(false); }
   }
   function escolherArquivo() { setErro(""); input.current?.click(); }
-  const circulo = "grid h-[clamp(3.75rem,15vw,5.75rem)] w-[clamp(3.75rem,15vw,5.75rem)] place-items-center rounded-full border-[3px] border-ciano bg-[#071A28] p-[3px] shadow-[0_0_10px_rgba(0,184,188,0.18)]";
+  const cartao = "relative h-40 w-24 shrink-0 snap-start overflow-hidden rounded-2xl bg-[#102733] text-left sm:h-48 sm:w-28";
+  const avatar = "grid h-11 w-11 overflow-hidden rounded-full border-[3px] border-ciano bg-[#071A28] p-0.5 shadow-md";
+  function miniatura(status: Status) {
+    const src = `/api/social/media/${status.id}`;
+    return status.tipo.startsWith("video/")
+      ? <video src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+      : <img src={src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />;
+  }
   return <section aria-label="Status dos usuários" className="bg-[linear-gradient(180deg,#001D2B_0%,#000D16_100%)] px-3 pb-7 pt-2 text-white sm:px-4">
     <div className="mb-4 flex items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-xl font-bold sm:text-2xl"><CircleDashed className="text-ciano" size={24} strokeWidth={3} />Status</h2>
       <span className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-gelo/70 sm:text-sm"><Clock3 size={15} />Visível por 24 horas</span>
     </div>
     <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5" aria-label="Arraste para ver os status">
-      <div className="flex w-[clamp(3.75rem,15vw,5.75rem)] shrink-0 snap-start flex-col items-center text-center">
-        <div className="relative">
-          <button type="button" className={circulo} disabled={!motoristaId} aria-label={meusStatus ? "Ver meu status" : "Adicionar meu status"} onClick={() => meusStatus ? setAtual(meusStatus[0].id) : escolherArquivo()}>
-            {fotoPerfil ? <img src={fotoPerfil} alt="Seu perfil" className="h-full w-full rounded-full object-cover" /> : <UserRound size={36} className="text-gelo/70" />}
-          </button>
-          <button type="button" onClick={escolherArquivo} disabled={!motoristaId} aria-label="Adicionar foto ou vídeo ao meu status" className="absolute -bottom-0.5 -right-1 grid h-7 w-7 place-items-center rounded-full border-2 border-[#001D2B] bg-ciano text-[#071A28] shadow-md sm:h-8 sm:w-8"><Plus size={19} strokeWidth={3} /></button>
-        </div>
-        <span className="mt-2 text-[12px] font-semibold leading-tight sm:text-sm">Meu<br />status</span>
+      <div className={cartao}>
+        <button type="button" className="absolute inset-0 w-full text-left disabled:opacity-60" disabled={!motoristaId} aria-label={meusStatus ? "Ver meu status" : "Adicionar meu status"} onClick={() => meusStatus ? setAtual(meusStatus[0].id) : escolherArquivo()}>
+          {meusStatus && miniatura(meusStatus[meusStatus.length - 1])}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/25" />
+          <span className={`absolute left-2 top-2 ${avatar}`}>
+            {fotoPerfil ? <img src={fotoPerfil} alt="" className="h-full w-full rounded-full object-cover" /> : <UserRound size={24} className="m-auto text-gelo/70" />}
+          </span>
+          <span className="absolute bottom-2 left-2 right-2 text-xs font-bold leading-tight text-white sm:text-sm">Meu status</span>
+        </button>
+        <button type="button" onClick={escolherArquivo} disabled={!motoristaId} aria-label="Adicionar foto ou vídeo ao meu status" className="absolute left-9 top-9 grid h-6 w-6 place-items-center rounded-full border-2 border-[#001D2B] bg-ciano text-[#071A28] shadow-md"><Plus size={16} strokeWidth={3} /></button>
       </div>
       {outrosGrupos.map((grupo) => {
         const perfil = grupo[grupo.length - 1];
-        return <button type="button" key={perfil.motoristaId} aria-label={`Ver status de ${perfil.nome}`} onClick={() => { setErro(""); setAtual(grupo[0].id); }} className="flex w-[clamp(3.75rem,15vw,5.75rem)] shrink-0 snap-start flex-col items-center text-center">
-          <span className={circulo}>{perfil.fotoVersao ? <img alt={`Perfil de ${perfil.nome}`} src={`/api/social/media/${perfil.motoristaId}?perfil=1&v=${encodeURIComponent(perfil.fotoVersao)}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <span className="text-2xl font-bold text-gelo">{perfil.nome.charAt(0).toUpperCase()}</span>}</span>
-          <span className="mt-2 w-full truncate text-[12px] font-semibold leading-tight sm:text-sm">{perfil.nome.split(" ")[0]}</span>
-          <span className="mt-0.5 whitespace-nowrap text-[11px] leading-tight text-gelo/60 sm:text-xs">{horarioStatus(perfil.criadoEm)}</span>
+        return <button type="button" key={perfil.motoristaId} aria-label={`Ver status de ${perfil.nome}`} onClick={() => { setErro(""); setAtual(grupo[0].id); }} className={cartao}>
+          {miniatura(perfil)}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/25" />
+          <span className={`absolute left-2 top-2 ${avatar}`}>{perfil.fotoVersao ? <img alt="" src={`/api/social/media/${perfil.motoristaId}?perfil=1&v=${encodeURIComponent(perfil.fotoVersao)}`} className="h-full w-full rounded-full object-cover" loading="lazy" /> : <span className="m-auto text-lg font-bold text-gelo">{perfil.nome.charAt(0).toUpperCase()}</span>}</span>
+          <span className="absolute bottom-2 left-2 right-2 line-clamp-2 break-words text-xs font-bold leading-tight text-white sm:text-sm">{perfil.nome}</span>
         </button>;
       })}
     </div>

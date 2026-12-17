@@ -26,13 +26,16 @@ test("perfil e status novos não reaproveitam banners privados", () => {
   assert.ok(menu.includes("onRenomear(limpo)"));
 });
 
-test("faixa de status usa somente avatares; mídia só abre ao tocar no perfil", () => {
+test("faixa de status mostra miniatura, perfil e abre a publicação ao tocar", () => {
   const ui = ler("src/components/inicio/StatusUsuarios.tsx");
   const faixa = ui.slice(ui.indexOf('aria-label="Arraste para ver os status"'), ui.indexOf('{!motoristaId &&'));
   assert.ok(faixa.includes("outrosGrupos.map"));
   assert.ok(faixa.includes("?perfil=1"));
   assert.ok(faixa.includes("setAtual(grupo[0].id)"));
-  assert.ok(!faixa.includes("<video"));
-  assert.ok(!faixa.includes("/api/social/media/${st.id}"));
+  assert.ok(faixa.includes("miniatura(perfil)"));
+  assert.ok(faixa.includes("miniatura(meusStatus[meusStatus.length - 1])"));
+  assert.ok(ui.includes("<video src={`${src}#t=0.1`}"));
+  assert.ok(ui.includes("preload=\"metadata\""));
+  assert.ok(ui.includes("object-cover"));
   assert.ok(faixa.includes("Adicionar foto ou vídeo ao meu status"));
 });
