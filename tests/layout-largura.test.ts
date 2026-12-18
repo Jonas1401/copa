@@ -118,7 +118,7 @@ test("o app usa a largura do aparelho e não uma coluna fixa de 360 px", () => {
 
 test("topo separa banner padrão dos status publicados e mantém proporção original", () => {
   const s = ler("src/components/inicio/BannerCaminhao.tsx");
-  assert.ok(s.includes("aspect-[85/54]"));
+  assert.ok(s.includes("aspect-[1771/762]"));
   assert.ok(s.includes("<StatusUsuarios motoristaId={motoristaId}"));
   assert.ok(!s.includes('fetch("/api/motoristas/banner"'));
   const status = ler("src/components/inicio/StatusUsuarios.tsx");
@@ -127,12 +127,12 @@ test("topo separa banner padrão dos status publicados e mantém proporção ori
   assert.ok(status.includes("onTouchEnd"));
 });
 
-test("logo e nome do motorista no canto esquerdo de baixo da foto", () => {
+test("logo e nome do motorista abaixo do banner", () => {
   const banner = ler("src/components/inicio/BannerCaminhao.tsx");
-  // Canto esquerdo da base, acima da faixa de 5% que o cartão cobre.
+  // A saudação fica fora da imagem para não cobrir a arte do banner.
   assert.ok(
-    banner.includes("absolute bottom-6 left-3"),
-    "a identidade (logo + nome) saiu do canto esquerdo de baixo da foto",
+    banner.includes("flex items-center gap-2 px-3 py-2"),
+    "a identidade (logo + nome) deve aparecer abaixo do banner",
   );
   assert.ok(banner.includes("LOGO.src"), "a foto do topo não mostra a logo");
   assert.ok(banner.includes("Olá"), "a foto do topo não mostra a saudação");
