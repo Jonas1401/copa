@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart } from "lucide-react";
 
 import { agruparStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
+import { imagemStatus, LIMITE_ARQUIVO_STATUS, LIMITE_MIDIA_STATUS, prepararImagemStatus } from "@/lib/status-imagem";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
 export default function StatusUsuarios({ motoristaId }: { motoristaId: number | null }) {
   const [lista, setLista] = useState<Status[]>([]);
@@ -74,7 +75,8 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     if (!arquivo || ocupado) return;
     setOcupado(true); setErro("");
     try {
-      const form = new FormData(); form.set("midia", arquivo); form.set("confirmado", "sim");
+      const midia = await prepararImagemStatus(arquivo);
+      const form = new FormData(); form.set("midia", midia); form.set("confirmado", "sim");
       const r = await fetch("/api/social", { method: "POST", body: form });
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro);
@@ -147,13 +149,15 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="hidden" onChange={(e) => {
       const f = e.target.files?.[0]; e.target.value = "";
       if (!f) return;
-      if (f.size > 3 * 1024 * 1024) { setErro("Escolha um arquivo de até 3 MB."); return; }
+      if (f.size > LIMITE_ARQUIVO_STATUS) { setErro("Escolha um arquivo de até 50 MB."); return; }
+      if (!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS) { setErro("Escolha um vídeo de até 3 MB."); return; }
       setArquivo(f);
     }} />
     {arquivo && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Confirmar compartilhamento">
       <div className="w-full max-w-md rounded-3xl bg-[#102733] p-5">
         <h2 className="text-xl font-bold">Compartilhar com todos?</h2>
         <p className="my-3 text-sm text-white/80">Esta foto ou vídeo será compartilhada com todos os usuários do CopaLinks por 24 horas. Verifique se não há informações pessoais ou pessoas que não autorizaram aparecer. Tem certeza que deseja publicar?</p>
+        {imagemStatus(arquivo.type) && arquivo.size > LIMITE_MIDIA_STATUS && <p className="my-2 text-sm text-gelo/80">A foto será reduzida automaticamente para poder ser enviada.</p>}
         {preview && (arquivo.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[35dvh] w-full rounded-xl" /> : <img src={preview} alt="Prévia do status" className="max-h-[35dvh] w-full rounded-xl object-contain" />)}
         {erro && <p role="alert" className="my-3 text-sm text-red-300">{erro}</p>}
         <div className="mt-4 flex justify-end gap-2"><button disabled={ocupado} onClick={() => setArquivo(null)} className={botao}>Cancelar</button><button disabled={ocupado} onClick={() => void publicar()} className={`${botao} bg-ciano text-[#071A28]`}>{ocupado ? "Publicando…" : "Sim, compartilhar"}</button></div>
