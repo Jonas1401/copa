@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { garantirSocial, cabSocial } from "@/lib/social";
+import { intervaloAudio } from "@/lib/audio-range";
 import { motoristaDaSessao, naoAutorizadoMotorista } from "@/lib/motorista-sessao";
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -16,7 +17,20 @@ export async function GET(req: Request, { params }: Ctx) {
     : await db.execute(sql`SELECT midia, tipo FROM social_status WHERE id=${id} AND expira_em > now()`);
   const row = r.rows[0];
   if (!row) return new NextResponse(null, { status: 404 });
-  return new NextResponse(new Uint8Array(row.midia as Buffer), { headers: { ...cabSocial, "Content-Type": String(row.tipo) } });
+  const bytes = new Uint8Array(row.midia as Buffer);
+  const tipo = String(row.tipo);
+  if (!perfil && tipo.startsWith("audio/")) {
+    const headers = { ...cabSocial, "Content-Type": tipo, "Accept-Ranges": "bytes" };
+    const range = req.headers.get("range");
+    if (range) {
+      const intervalo = intervaloAudio(range, bytes.length);
+      if (!intervalo) return new NextResponse(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${bytes.length}` } });
+      const { inicio, fim } = intervalo;
+      return new NextResponse(bytes.slice(inicio, fim + 1), { status: 206, headers: { ...headers, "Content-Range": `bytes ${inicio}-${fim}/${bytes.length}`, "Content-Length": String(fim - inicio + 1) } });
+    }
+    return new NextResponse(bytes, { headers: { ...headers, "Content-Length": String(bytes.length) } });
+  }
+  return new NextResponse(bytes, { headers: { ...cabSocial, "Content-Type": tipo } });
 }
 export async function DELETE(_req: Request, { params }: Ctx) {
   await garantirSocial();

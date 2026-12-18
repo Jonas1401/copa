@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart } from "lucide-react";
+import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart, Volume2 } from "lucide-react";
 
 import { agruparStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
+import PlayerAudioStatus from "./PlayerAudioStatus";
+import { tipoAudioArquivo } from "@/lib/status-audio";
 import { imagemStatus, LIMITE_ARQUIVO_STATUS, LIMITE_MIDIA_STATUS, prepararImagemStatus } from "@/lib/status-imagem";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
 export default function StatusUsuarios({ motoristaId }: { motoristaId: number | null }) {
@@ -112,6 +114,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const avatar = "grid h-11 w-11 overflow-hidden rounded-full border-[3px] border-ciano bg-[#071A28] p-0.5 shadow-md";
   function miniatura(status: Status) {
     const src = `/api/social/media/${status.id}`;
+    if (status.tipo.startsWith("audio/")) return <span className="absolute inset-0 grid place-items-center bg-[#102733] text-ciano/70"><Volume2 size={32} aria-hidden /></span>;
     return status.tipo.startsWith("video/")
       ? <video src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
       : <img src={src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />;
@@ -131,7 +134,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
           </span>
           <span className="absolute bottom-2 left-2 right-2 text-xs font-bold leading-tight text-white sm:text-sm">Meu status</span>
         </button>
-        <button type="button" onClick={escolherArquivo} disabled={!motoristaId} aria-label="Adicionar foto ou vídeo ao meu status" className="absolute left-9 top-9 grid h-6 w-6 place-items-center rounded-full border-2 border-[#001D2B] bg-ciano text-[#071A28] shadow-md"><Plus size={16} strokeWidth={3} /></button>
+        <button type="button" onClick={escolherArquivo} disabled={!motoristaId} aria-label="Adicionar foto, vídeo ou áudio ao meu status" className="absolute left-9 top-9 grid h-6 w-6 place-items-center rounded-full border-2 border-[#001D2B] bg-ciano text-[#071A28] shadow-md"><Plus size={16} strokeWidth={3} /></button>
       </div>
       {outrosGrupos.map((grupo) => {
         const perfil = grupo[grupo.length - 1];
@@ -146,19 +149,21 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     {!motoristaId && <p className="text-xs text-white/60">Crie seu cadastro para publicar e ver os status.</p>}
     {motoristaId && !visiveis.length && <p className="text-xs text-white/60">Nenhum status ainda. Compartilhe um momento!</p>}
     {erro && !arquivo && !s && <p role="alert" className="mt-2 text-sm text-red-300">{erro} <button onClick={() => void carregar()} className="underline">Atualizar</button></p>}
-    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="hidden" onChange={(e) => {
-      const f = e.target.files?.[0]; e.target.value = "";
-      if (!f) return;
+    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,audio/wave,audio/ogg,audio/opus,audio/webm,.mp3,.m4a,.wav,.ogg,.opus" className="hidden" onChange={(e) => {
+      const selecionado = e.target.files?.[0]; e.target.value = "";
+      if (!selecionado) return;
+      const tipo = tipoAudioArquivo(selecionado.name, selecionado.type);
+      const f = tipo === selecionado.type ? selecionado : new File([selecionado], selecionado.name, { type: tipo, lastModified: selecionado.lastModified });
       if (f.size > LIMITE_ARQUIVO_STATUS) { setErro("Escolha um arquivo de até 50 MB."); return; }
-      if (!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS) { setErro("Escolha um vídeo de até 3 MB."); return; }
+      if (!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS) { setErro("Escolha um vídeo ou áudio de até 3 MB."); return; }
       setArquivo(f);
     }} />
     {arquivo && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Confirmar compartilhamento">
       <div className="w-full max-w-md rounded-3xl bg-[#102733] p-5">
         <h2 className="text-xl font-bold">Compartilhar com todos?</h2>
-        <p className="my-3 text-sm text-white/80">Esta foto ou vídeo será compartilhada com todos os usuários do CopaLinks por 24 horas. Verifique se não há informações pessoais ou pessoas que não autorizaram aparecer. Tem certeza que deseja publicar?</p>
+        <p className="my-3 text-sm text-white/80">Esta foto, vídeo ou áudio será compartilhado com todos os usuários do CopaLinks por 24 horas. Verifique se não há informações pessoais ou pessoas que não autorizaram aparecer. Tem certeza que deseja publicar?</p>
         {imagemStatus(arquivo.type) && arquivo.size > LIMITE_MIDIA_STATUS && <p className="my-2 text-sm text-gelo/80">A foto será reduzida automaticamente para poder ser enviada.</p>}
-        {preview && (arquivo.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[35dvh] w-full rounded-xl" /> : <img src={preview} alt="Prévia do status" className="max-h-[35dvh] w-full rounded-xl object-contain" />)}
+        {preview && (arquivo.type.startsWith("audio/") ? <audio src={preview} controls preload="metadata" className="w-full" /> : arquivo.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[35dvh] w-full rounded-xl" /> : <img src={preview} alt="Prévia do status" className="max-h-[35dvh] w-full rounded-xl object-contain" />)}
         {erro && <p role="alert" className="my-3 text-sm text-red-300">{erro}</p>}
         <div className="mt-4 flex justify-end gap-2"><button disabled={ocupado} onClick={() => setArquivo(null)} className={botao}>Cancelar</button><button disabled={ocupado} onClick={() => void publicar()} className={`${botao} bg-ciano text-[#071A28]`}>{ocupado ? "Publicando…" : "Sim, compartilhar"}</button></div>
       </div>
@@ -166,7 +171,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     {s && <div className="fixed inset-0 z-[100] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label={`Status de ${s.nome}`} onKeyDown={(e) => { if (e.key === "ArrowRight") mover(1); if (e.key === "ArrowLeft") mover(-1); }}>
       <div className="flex items-center gap-3 p-4"><div className="flex-1"><p className="font-bold">{s.nome}</p><p className="text-xs text-white/60">{new Date(s.criadoEm).toLocaleString("pt-BR")}</p></div>{s.motoristaId === motoristaId && <button disabled={ocupado} onClick={() => void apagar()} aria-label="Apagar meu status" className="p-3"><Trash2 size={20} /></button>}<button autoFocus aria-label="Fechar status" onClick={() => setAtual(null)} className="p-3"><X /></button></div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center" onTouchStart={(e) => { toque.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (toque.current !== null) { const d = e.changedTouches[0].clientX - toque.current; if (Math.abs(d) > 55) mover(d < 0 ? 1 : -1); } toque.current = null; }}>
-        {s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onEnded={() => mover(1)} /> : <img src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} className="h-full w-full object-contain" />}
+        {s.tipo.startsWith("audio/") ? <PlayerAudioStatus key={s.id} src={`/api/social/media/${s.id}`} /> : s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onEnded={() => mover(1)} /> : <img src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} className="h-full w-full object-contain" />}
         <div className="absolute bottom-4 right-4 z-10">
           {s.motoristaId === motoristaId ? (
             <button type="button" onClick={() => setVendoCurtidas(true)} aria-label="Ver quem curtiu meu status" className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-sm font-bold text-white backdrop-blur">
