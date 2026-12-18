@@ -10,6 +10,12 @@ test("publicação exige sessão e consentimento explícito, com limite persiste
   assert.ok(api.includes("3 * 1024 * 1024"));
   assert.ok(api.includes('bytes.subarray(4, 8).toString() === "ftyp"'));
 });
+test("fotos grandes são preparadas antes do envio, sem alterar o limite dos vídeos", () => {
+  const ui = ler("src/components/inicio/StatusUsuarios.tsx");
+  assert.ok(ui.includes("await prepararImagemStatus(arquivo)"));
+  assert.ok(ui.includes("!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS"));
+  assert.ok(ui.includes("A foto será reduzida automaticamente"));
+});
 test("mídia exige sessão, respeita validade e exclusão exige dono", () => {
   const api = ler("src/app/api/social/media/[id]/route.ts");
   assert.ok(api.includes("motoristaDaSessao()"));
