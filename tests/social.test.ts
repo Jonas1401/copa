@@ -43,5 +43,5 @@ test("faixa de status mostra miniatura, perfil e abre a publicação ao tocar", 
   assert.ok(ui.includes("<video src={`${src}#t=0.1`}"));
   assert.ok(ui.includes("preload=\"metadata\""));
   assert.ok(ui.includes("object-cover"));
-  assert.ok(faixa.includes("Adicionar foto ou vídeo ao meu status"));
+  assert.ok(faixa.includes("Adicionar foto, vídeo ou áudio ao meu status"));
 });

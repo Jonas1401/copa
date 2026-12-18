@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import sharp from "sharp";
 import { db } from "@/db";
 import { garantirSocial, cabSocial } from "@/lib/social";
+import { tipoAudioStatus } from "@/lib/status-audio";
 import { motoristaDaSessao, naoAutorizadoMotorista } from "@/lib/motorista-sessao";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     const form = await req.formData();
     if (form.get("confirmado") !== "sim") return NextResponse.json({ erro: "Confirme o compartilhamento com todos os usuários." }, { status: 400 });
     const f = form.get("midia");
-    if (!(f instanceof File) || !f.size || f.size > 3 * 1024 * 1024) throw new Error("Escolha uma foto ou vídeo de até 3 MB.");
+    if (!(f instanceof File) || !f.size || f.size > 3 * 1024 * 1024) throw new Error("Escolha uma foto, vídeo ou áudio de até 3 MB.");
     let bytes = Buffer.from(await f.arrayBuffer());
     let tipo: string;
     if (["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
@@ -40,7 +41,8 @@ export async function POST(req: Request) {
       tipo = "image/webp";
     } else if (f.type === "video/mp4" && bytes.subarray(4, 8).toString() === "ftyp") tipo = "video/mp4";
     else if (f.type === "video/webm" && bytes.subarray(0, 4).toString("hex") === "1a45dfa3") tipo = "video/webm";
-    else throw new Error("Use JPG, PNG, WebP, MP4 ou WebM.");
+    else if (tipoAudioStatus(f.type, bytes)) tipo = tipoAudioStatus(f.type, bytes)!;
+    else throw new Error("Use JPG, PNG, WebP, MP4, WebM ou um áudio MP3, M4A, WAV, OGG ou WebM válido.");
     // Limite persistente e serialização por usuário, inclusive entre instâncias.
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT id FROM motoristas WHERE id=${m.id} FOR UPDATE`);
