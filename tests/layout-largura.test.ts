@@ -167,3 +167,16 @@ test("ícones do cabeçalho (compartilhar e tempo) ficam discretos sobre a foto"
   assert.ok(s.includes("size={17}"), "os ícones do cabeçalho deixaram de ser pequenos");
 });
 
+
+test("neve decorativa fica limitada ao banner, sem bloquear controles e respeita movimento reduzido", () => {
+  const banner = ler("src/components/inicio/BannerCaminhao.tsx");
+  const css = ler("src/app/globals.css");
+  const inicio = banner.indexOf('className="relative aspect-[1771/762]"');
+  const neve = banner.indexOf('className="neve-banner');
+  const controles = banner.indexOf('{children}', neve);
+  const status = banner.indexOf('<StatusUsuarios', neve);
+  assert.ok(inicio >= 0 && inicio < neve && neve < controles && controles < status);
+  assert.ok(banner.includes('aria-hidden="true" className="neve-banner pointer-events-none absolute inset-0 overflow-hidden"'));
+  assert.match(css, /@keyframes neve-cair[\s\S]*?top: calc\(100% \+ 10px\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.neve-banner\s*\{\s*display:\s*none/);
+});
