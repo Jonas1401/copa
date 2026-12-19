@@ -59,7 +59,6 @@ import { brl } from "@/lib/frete";
 import { lerGanhosOcultos, salvarGanhosOcultos } from "@/lib/ocultar-ganhos";
 import { useResumoDoTicket } from "@/components/consulta/useResumoDoTicket";
 import { ViagensDoPonto } from "@/components/consulta/ConsultaPontoApp";
-import ResumoProducao from "@/components/consulta/ResumoProducao";
 
 
 /* ------------------------------------------------------------------ base */
@@ -1779,7 +1778,6 @@ export default function MonitorApp({ inicial }: { inicial: EstadoDTO }) {
                     </span>
                   )}
                 </Link>
-                {ticket.resumo?.ligado && ticket.resumo.producao && <ResumoProducao producao={ticket.resumo.producao} ocultar={ganhosOcultos} />}
                 {ticket.resumo?.ligado && !ticket.resumo.historico?.length && (
                   <p className="mt-2 border-t border-[#183341] pt-2 text-xs text-gelo/70">
                     Semanas anteriores: aguardando leitura do portal ou nenhum período anterior disponível.
