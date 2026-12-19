@@ -33,11 +33,12 @@ test("sem porcentagem a comissão não vira zero e viagens sem data válida são
   assert.equal(resumo.registrosLidos, 1);
   assert.equal(calcularProducao([], {}, "2026-12-15").registrosLidos, 0);
 });
-test("resumo informa limitações e respeita o botão de ocultar ganhos no início", () => {
+test("resumo informa limitações e aparece somente na página Saldo de Ganhos", () => {
   const ui = readFileSync("src/components/consulta/ResumoProducao.tsx", "utf8");
   const inicio = readFileSync("src/components/MonitorApp.tsx", "utf8");
+  const saldo = readFileSync("src/components/consulta/ConsultaPontoApp.tsx", "utf8");
   assert.ok(ui.includes("podem faltar semanas"));
   assert.ok(ui.includes("porcentagens atuais"));
-  assert.ok(ui.includes("ocultar ? \"*****\""));
-  assert.ok(inicio.includes("<ResumoProducao producao={ticket.resumo.producao} ocultar={ganhosOcultos}"));
+  assert.ok(!inicio.includes("ResumoProducao"));
+  assert.ok(saldo.includes("<ResumoProducao producao={resumo.producao}"));
 });
