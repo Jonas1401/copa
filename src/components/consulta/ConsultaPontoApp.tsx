@@ -18,6 +18,7 @@ import {
   type ResumoDoTicket,
 } from "@/lib/ticket-card";
 import { useResumoDoTicket } from "@/components/consulta/useResumoDoTicket";
+import ResumoProducao from "@/components/consulta/ResumoProducao";
 
 /**
  * SALDO DE GANHOS — as viagens da semana do motorista.
@@ -420,6 +421,8 @@ export default function ConsultaPontoApp() {
                   )}
                 </p>
               </section>
+
+              {resumo.ligado && resumo.producao && <ResumoProducao producao={resumo.producao} />}
 
               {aviso && (
                 <div

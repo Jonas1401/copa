@@ -6,6 +6,7 @@ import { acessoPortalDoMotorista, garantirTabelasPortal, lerTicketsNaSessaoGuard
 import { normalizarCodigoPortal } from "@/lib/portal-copadubo-parse";
 import type { LancamentoDoTicket } from "@/lib/portal-ticket-parse";
 import { hojeEmBrasiliaISO, type ContaDoTicket, type PontoDoResumo, type ResumoDoTicket, type ViagemGuardada } from "@/lib/ticket-card";
+import { calcularProducao } from "@/lib/producao-ganhos";
 
 export type { ContaDoTicket, PontoDoResumo, ResumoDoTicket, ViagemGuardada };
 
@@ -663,6 +664,7 @@ export async function resumoDoTicket(motoristaId: number, agora = Date.now()): P
     erro: config.erro,
     intervaloMin,
     diagnostico: config.diagnostico,
+    producao: calcularProducao(todasLinhas.map((linha) => ({ codigo: linha.codigo, viagens: linha.lidoEm ? viagensValidas(linha.lancamentos) : null })), config.porcentagens, hoje, codigos),
     historico: [...new Map(todasLinhas.filter((l) => l.semanaInicio !== semana?.inicio && l.lidoEm).map((l) => [l.semanaInicio, { inicio: l.semanaInicio, fim: l.semanaFim }])).values()]
       .sort((a, b) => b.inicio.localeCompare(a.inicio))
       .map((periodo) => {
