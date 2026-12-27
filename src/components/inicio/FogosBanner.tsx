@@ -1,25 +1,38 @@
-/** Decoração silenciosa: três fogos alternados, apenas no céu do banner. */
+/** Fogos silenciosos em camadas, distribuídos apenas nas laterais do céu. */
 const FOGOS = [
-  { x: 275, y: 88, cor: "#ffcd73", raio: 48, atraso: "0s", pontas: 12 },
-  { x: 725, y: 76, cor: "#48d5f5", raio: 42, atraso: "-4s", pontas: 10 },
-  { x: 325, y: 82, cor: "#f6a7ce", raio: 33, atraso: "-8s", pontas: 8 },
+  { x: 278, y: 83, cor: "#ffca76", raio: 64, atraso: "0s", pontas: 28 },
+  { x: 733, y: 77, cor: "#65d9ff", raio: 59, atraso: "-4s", pontas: 26 },
+  { x: 330, y: 72, cor: "#ffb7ce", raio: 42, atraso: "-8s", pontas: 22 },
 ] as const;
 
 export default function FogosBanner() {
   return <svg aria-hidden="true" focusable="false" viewBox="0 0 1000 430" preserveAspectRatio="none" className="fogos-banner pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
-    {FOGOS.map(({ x, y, cor, raio, atraso, pontas }) => <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
-      <circle className="fogos-reflexo" cx="0" cy="0" r={raio * 1.2} fill={cor} style={{ animationDelay: atraso }} />
+    <defs>
+      {FOGOS.map((f, i) => <radialGradient key={i} id={`fogos-halo-${i}`}>
+        <stop offset="0%" stopColor={f.cor} stopOpacity="0.5" />
+        <stop offset="100%" stopColor={f.cor} stopOpacity="0" />
+      </radialGradient>)}
+    </defs>
+    {FOGOS.map(({ x, y, cor, raio, atraso, pontas }, indice) => <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
+      <circle className="fogos-reflexo" cx="0" cy="0" r={raio * 1.65} fill={`url(#fogos-halo-${indice})`} style={{ animationDelay: atraso }} />
       <g className="fogos-foguete" style={{ animationDelay: atraso }}>
-        <path d="M 0 0 L -2 17 L 2 17 Z" fill={cor} opacity="0.85" />
-        <circle r="2.5" fill="#fff" />
+        <path d="M 0 1 Q -2 14 0 25 Q 2 14 0 1" fill={cor} opacity="0.6" />
+        <circle r="1.8" fill="#fff" />
       </g>
       <g className="fogos-explosao" style={{ animationDelay: atraso }}>
         {Array.from({ length: pontas }, (_, i) => {
           const angulo = 2 * Math.PI * i / pontas;
-          const comprimento = raio * (i % 2 ? 0.72 : 1);
-          return <line key={i} x1={Math.cos(angulo) * 9} y1={Math.sin(angulo) * 9} x2={Math.cos(angulo) * comprimento} y2={Math.sin(angulo) * comprimento} stroke={cor} strokeWidth={i % 2 ? 1.5 : 2.2} strokeLinecap="round" />;
+          const comprimento = raio * (0.7 + ((i * 7) % 11) / 36);
+          const dx = Math.cos(angulo) * comprimento;
+          const dy = Math.sin(angulo) * comprimento;
+          const queda = 3 + (i % 4) * 2;
+          return <g key={i}>
+            <path d={`M ${dx * 0.2} ${dy * 0.2} Q ${dx * 0.7} ${dy * 0.7} ${dx} ${dy + queda}`} fill="none" stroke={cor} strokeWidth={i % 3 === 0 ? 1.25 : 0.75} strokeOpacity={i % 2 ? 0.7 : 0.9} strokeLinecap="round" />
+            <circle cx={dx} cy={dy + queda} r={i % 3 === 0 ? 1.5 : 0.9} fill={i % 4 === 0 ? "#fff" : cor} opacity="0.9" />
+            {i % 2 === 0 && <circle cx={dx * 0.73} cy={dy * 0.73 + queda * 0.6} r="0.65" fill="#fff" opacity="0.7" />}
+          </g>;
         })}
-        <circle r="3" fill="#fff" />
+        <circle className="fogos-centro" r="4" fill="#fff" />
       </g>
     </g>)}
   </svg>;
