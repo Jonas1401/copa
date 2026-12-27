@@ -3,6 +3,9 @@ const FOGOS = [
   { x: 278, y: 83, cor: "#ffca76", raio: 64, atraso: "0s", pontas: 28 },
   { x: 733, y: 77, cor: "#65d9ff", raio: 59, atraso: "-4s", pontas: 26 },
   { x: 330, y: 72, cor: "#ffb7ce", raio: 42, atraso: "-8s", pontas: 22 },
+  { x: 680, y: 88, cor: "#a5f2bf", raio: 35, atraso: "-12s", pontas: 20 },
+  { x: 250, y: 96, cor: "#ffc1ee", raio: 54, atraso: "-16s", pontas: 24 },
+  { x: 765, y: 85, cor: "#ffd47b", raio: 47, atraso: "-20s", pontas: 24 },
 ] as const;
 
 export default function FogosBanner() {

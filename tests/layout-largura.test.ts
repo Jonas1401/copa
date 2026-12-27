@@ -179,6 +179,12 @@ test("fogos ficam no banner, não bloqueiam controles e respeitam movimento redu
   assert.ok(inicio >= 0 && inicio < efeito && efeito < controles && controles < status);
   assert.ok(fogos.includes('aria-hidden="true" focusable="false"'));
   assert.ok(fogos.includes("pointer-events-none"));
+  const configuracoes = fogos.match(/\{ x: \d+, y: \d+, cor: "#[a-f0-9]+", raio: \d+, atraso: "-?\d+s", pontas: \d+ \}/g) ?? [];
+  assert.equal(configuracoes.length, 6, "são seis fogos configurados");
+  assert.equal(new Set(configuracoes.map((linha) => linha.match(/cor: "(#[a-f0-9]+)"/)?.[1])).size, 6);
+  assert.equal(new Set(configuracoes.map((linha) => linha.match(/raio: (\d+)/)?.[1])).size, 6);
+  assert.equal(new Set(configuracoes.map((linha) => linha.match(/atraso: "(-?\d+s)"/)?.[1])).size, 6);
+  assert.ok(css.includes("animation-duration: 24s"));
   assert.ok(banner.includes("banner-ano-novo-2027.webp"));
   assert.ok(!banner.includes("neve-banner"));
   assert.ok(!css.includes("neve-cair"));
