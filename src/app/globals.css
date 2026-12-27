@@ -439,21 +439,33 @@ input:focus-visible {
 @keyframes banner-entra { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .banner-entra { animation: none; } }
 
-/* Neve decorativa restrita à imagem do banner. */
-.neve-floco {
-  position: absolute;
-  top: -10px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
-  animation-name: neve-cair;
-  animation-timing-function: linear;
+/* Fogos silenciosos e alternados: somente no céu, sem atingir os controles. */
+.fogos-foguete, .fogos-explosao, .fogos-reflexo {
+  opacity: 0;
+  animation-duration: 12s;
   animation-iteration-count: infinite;
+  animation-timing-function: ease-out;
 }
-@keyframes neve-cair {
-  from { top: -10px; transform: translateX(0); }
-  to { top: calc(100% + 10px); transform: translateX(14px); }
+.fogos-foguete { animation-name: fogos-subir; }
+.fogos-explosao { animation-name: fogos-abrir; transform-box: fill-box; transform-origin: center; }
+.fogos-reflexo { animation-name: fogos-brilho; }
+@keyframes fogos-subir {
+  0% { opacity: 0; transform: translateY(110px); }
+ 2% { opacity: 0.9; }
+ 14% { opacity: 0.9; }
+ 16%, 100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes fogos-abrir {
+ 0%, 14% { opacity: 0; transform: scale(0.1); }
+ 18% { opacity: 1; }
+ 30% { opacity: 0.8; }
+ 36%, 100% { opacity: 0; transform: scale(1.15); }
+}
+@keyframes fogos-brilho {
+ 0%, 14% { opacity: 0; }
+ 20% { opacity: 0.12; }
+ 36%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .neve-banner { display: none; }
+  .fogos-banner { display: none; }
 }

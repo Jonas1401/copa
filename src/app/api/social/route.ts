@@ -18,7 +18,13 @@ export async function GET() {
     CASE WHEN s.motorista_id=${m.id} THEN (
       SELECT json_agg(json_build_object('motoristaId', c.motorista_id, 'nome', m2.nome) ORDER BY c.criado_em)
       FROM social_curtidas c JOIN motoristas m2 ON m2.id=c.motorista_id WHERE c.status_id=s.id
-    ) END AS "curtidores"
+    ) END AS "curtidores",
+    CASE WHEN s.motorista_id=${m.id}
+      THEN (SELECT count(*)::int FROM social_visualizacoes v WHERE v.status_id=s.id) END AS "visualizacoes",
+    CASE WHEN s.motorista_id=${m.id} THEN (
+      SELECT json_agg(json_build_object('motoristaId', v.motorista_id, 'nome', m3.nome) ORDER BY v.criado_em)
+      FROM social_visualizacoes v JOIN motoristas m3 ON m3.id=v.motorista_id WHERE v.status_id=s.id
+    ) END AS "visualizadores"
     FROM social_status s JOIN motoristas m ON m.id=s.motorista_id
     LEFT JOIN social_perfis p ON p.motorista_id=m.id
     WHERE s.expira_em > now() ORDER BY s.criado_em DESC`);

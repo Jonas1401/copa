@@ -168,15 +168,21 @@ test("ícones do cabeçalho (compartilhar e tempo) ficam discretos sobre a foto"
 });
 
 
-test("neve decorativa fica limitada ao banner, sem bloquear controles e respeita movimento reduzido", () => {
+test("fogos ficam no banner, não bloqueiam controles e respeitam movimento reduzido", () => {
   const banner = ler("src/components/inicio/BannerCaminhao.tsx");
+  const fogos = ler("src/components/inicio/FogosBanner.tsx");
   const css = ler("src/app/globals.css");
   const inicio = banner.indexOf('className="relative aspect-[1771/762]"');
-  const neve = banner.indexOf('className="neve-banner');
-  const controles = banner.indexOf('{children}', neve);
-  const status = banner.indexOf('<StatusUsuarios', neve);
-  assert.ok(inicio >= 0 && inicio < neve && neve < controles && controles < status);
-  assert.ok(banner.includes('aria-hidden="true" className="neve-banner pointer-events-none absolute inset-0 overflow-hidden"'));
-  assert.match(css, /@keyframes neve-cair[\s\S]*?top: calc\(100% \+ 10px\)/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.neve-banner\s*\{\s*display:\s*none/);
+  const efeito = banner.indexOf('<FogosBanner />');
+  const controles = banner.indexOf('{children}', efeito);
+  const status = banner.indexOf('<StatusUsuarios', efeito);
+  assert.ok(inicio >= 0 && inicio < efeito && efeito < controles && controles < status);
+  assert.ok(fogos.includes('aria-hidden="true" focusable="false"'));
+  assert.ok(fogos.includes("pointer-events-none"));
+  assert.ok(banner.includes("banner-ano-novo-2027.webp"));
+  assert.ok(!banner.includes("neve-banner"));
+  assert.ok(!css.includes("neve-cair"));
+  assert.ok(css.includes("@keyframes fogos-subir"));
+  assert.ok(css.includes("@keyframes fogos-abrir"));
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.fogos-banner\s*\{\s*display:\s*none/);
 });

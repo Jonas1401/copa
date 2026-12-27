@@ -29,7 +29,7 @@ test("listagem: o estado 'curtiu' vem para todos, total e nomes só no SQL do do
   const api = ler("src/app/api/social/route.ts");
   assert.ok(api.includes('EXISTS(SELECT 1 FROM social_curtidas c WHERE c.status_id=s.id AND c.motorista_id=${m.id}) AS "curtiu"'));
   // As duas projeções sensíveis ficam atrás do CASE que compara com o dono.
-  assert.equal(api.split("CASE WHEN s.motorista_id=${m.id}").length - 1, 2, "curtidas e curtidores devem estar no CASE do dono");
+  assert.equal(api.split("CASE WHEN s.motorista_id=${m.id}").length - 1, 4, "curtidas e visualizações devem estar no CASE do dono");
   assert.ok(api.includes("count(*)::int FROM social_curtidas"));
   assert.ok(api.includes("json_agg(json_build_object('motoristaId', c.motorista_id, 'nome', m2.nome) ORDER BY c.criado_em)"));
   assert.ok(api.includes('LEFT JOIN social_perfis p ON p.motorista_id=m.id'));

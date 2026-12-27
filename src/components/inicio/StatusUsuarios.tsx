@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart, Volume2 } from "lucide-react";
+import { Plus, X, ChevronLeft, ChevronRight, Trash2, Clock3, CircleDashed, UserRound, Heart, Volume2, Eye } from "lucide-react";
 
 import { agruparStatus, type StatusPublicacao as Status } from "@/lib/status-feed";
 import PlayerAudioStatus from "./PlayerAudioStatus";
@@ -16,6 +16,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const [ocupado, setOcupado] = useState(false);
   const [curtindo, setCurtindo] = useState(false);
   const [vendoCurtidas, setVendoCurtidas] = useState(false);
+  const [vendoVisualizacoes, setVendoVisualizacoes] = useState(false);
   const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toque = useRef<number | null>(null);
@@ -53,12 +54,24 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const visiveis = [...(meusStatus ? [meusStatus] : []), ...outrosGrupos].flat();
   const indice = visiveis.findIndex((s) => s.id === atual);
   const s = visiveis[indice];
+  const idAberto = s?.id;
+  const donoAberto = s?.motoristaId;
+  useEffect(() => {
+    if (!idAberto || !motoristaId || !donoAberto) return;
+    if (donoAberto === motoristaId) { void carregar(); return; }
+    // Somente ao abrir, não ao carregar a imagem da faixa de status.
+    void fetch("/api/social/visualizacoes", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ statusId: idAberto }),
+    }).catch(() => {});
+  }, [idAberto, donoAberto, motoristaId]);
   function mover(delta: number) {
     setVendoCurtidas(false);
+    setVendoVisualizacoes(false);
     setAtual(visiveis[indice + delta]?.id ?? null);
   }
   useEffect(() => {
-    if (atual === null) setVendoCurtidas(false);
+    if (atual === null) { setVendoCurtidas(false); setVendoVisualizacoes(false); }
   }, [atual]);
   useEffect(() => {
     if (atual === null && !arquivo) return;
@@ -67,12 +80,13 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     function tecla(e: KeyboardEvent) {
       if (e.key === "Escape" && !ocupado) {
         if (vendoCurtidas) { setVendoCurtidas(false); return; }
+        if (vendoVisualizacoes) { setVendoVisualizacoes(false); return; }
         setAtual(null); setArquivo(null);
       }
     }
     window.addEventListener("keydown", tecla);
     return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", tecla); };
-  }, [atual, arquivo, ocupado, vendoCurtidas]);
+  }, [atual, arquivo, ocupado, vendoCurtidas, vendoVisualizacoes]);
   async function publicar() {
     if (!arquivo || ocupado) return;
     setOcupado(true); setErro("");
@@ -124,6 +138,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       <h2 className="flex items-center gap-2 text-xl font-bold sm:text-2xl"><CircleDashed className="text-ciano" size={24} strokeWidth={3} />Status</h2>
       <span className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-gelo/70 sm:text-sm"><Clock3 size={15} />Visível por 24 horas</span>
     </div>
+    {motoristaId && <p className="mb-2 text-xs text-gelo/70">Ao abrir um status, quem publicou pode ver seu nome.</p>}
     <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5" aria-label="Arraste para ver os status">
       <div className={cartao}>
         <button type="button" className="absolute inset-0 w-full text-left disabled:opacity-60" disabled={!motoristaId} aria-label={meusStatus ? "Ver meu status" : "Adicionar meu status"} onClick={() => meusStatus ? setAtual(meusStatus[0].id) : escolherArquivo()}>
@@ -172,12 +187,17 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       <div className="flex items-center gap-3 p-4"><div className="flex-1"><p className="font-bold">{s.nome}</p><p className="text-xs text-white/60">{new Date(s.criadoEm).toLocaleString("pt-BR")}</p></div>{s.motoristaId === motoristaId && <button disabled={ocupado} onClick={() => void apagar()} aria-label="Apagar meu status" className="p-3"><Trash2 size={20} /></button>}<button autoFocus aria-label="Fechar status" onClick={() => setAtual(null)} className="p-3"><X /></button></div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center" onTouchStart={(e) => { toque.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (toque.current !== null) { const d = e.changedTouches[0].clientX - toque.current; if (Math.abs(d) > 55) mover(d < 0 ? 1 : -1); } toque.current = null; }}>
         {s.tipo.startsWith("audio/") ? <PlayerAudioStatus key={s.id} src={`/api/social/media/${s.id}`} /> : s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onEnded={() => mover(1)} /> : <img src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} className="h-full w-full object-contain" />}
-        <div className="absolute bottom-4 right-4 z-10">
+        <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
           {s.motoristaId === motoristaId ? (
-            <button type="button" onClick={() => setVendoCurtidas(true)} aria-label="Ver quem curtiu meu status" className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-sm font-bold text-white backdrop-blur">
-              <Heart size={19} className="text-red-500" fill="currentColor" strokeWidth={2.5} />
-              <span>{s.curtidas ?? 0}</span>
-            </button>
+            <>
+              <button type="button" onClick={() => { void carregar(); setVendoVisualizacoes(true); }} aria-label="Ver quem visualizou meu status" className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-sm font-bold text-white backdrop-blur">
+                <Eye size={19} className="text-ciano" aria-hidden /><span>{s.visualizacoes ?? "—"}</span>
+              </button>
+              <button type="button" onClick={() => setVendoCurtidas(true)} aria-label="Ver quem curtiu meu status" className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-sm font-bold text-white backdrop-blur">
+                <Heart size={19} className="text-red-500" fill="currentColor" strokeWidth={2.5} />
+                <span>{s.curtidas ?? 0}</span>
+              </button>
+            </>
           ) : (
             <button type="button" onClick={() => void curtir()} disabled={curtindo} aria-label={s.curtiu ? "Remover curtida do status" : "Curtir este status"} title={s.curtiu ? "Remover curtida" : "Curtir este status"} className="grid h-12 w-12 place-items-center rounded-full bg-black/55 backdrop-blur">
               <Heart size={24} strokeWidth={2.5} className={s.curtiu ? "text-red-500" : "text-white"} fill={s.curtiu ? "currentColor" : "none"} />
@@ -187,6 +207,21 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       </div>
       {erro && <p role="alert" className="p-2 text-red-300">{erro}</p>}
       <div className="flex items-center justify-between p-4"><button className={botao} aria-label="Status anterior" disabled={indice === 0} onClick={() => mover(-1)}><ChevronLeft /></button><span className="text-sm">{indice + 1} / {visiveis.length} · Arraste para o lado</span><button className={botao} aria-label="Próximo status" onClick={() => mover(1)}><ChevronRight /></button></div>
+    </div>}
+    {vendoVisualizacoes && s && s.motoristaId === motoristaId && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Visualizações do meu status" onClick={() => setVendoVisualizacoes(false)}>
+      <div className="w-full max-w-md rounded-3xl bg-[#102733] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold"><Eye size={20} className="text-ciano" aria-hidden />Visualizações ({s.visualizacoes ?? "—"})</h2>
+          <button type="button" aria-label="Fechar lista de visualizações" onClick={() => setVendoVisualizacoes(false)} className="p-2"><X size={20} /></button>
+        </div>
+        {s.visualizacoes == null ? <p className="mt-3 text-sm text-white/70">Não foi possível carregar as visualizações. Tente novamente.</p> : (s.visualizadores ?? []).length ? <ul className="mt-3 max-h-[50dvh] space-y-2 overflow-y-auto pr-1">
+          {(s.visualizadores ?? []).map((v) => <li key={v.motoristaId} className="flex items-center gap-2 text-sm">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ciano/20 text-base font-bold text-ciano">{v.nome.charAt(0).toUpperCase()}</span>
+            <span className="truncate">{v.nome}</span>
+          </li>)}
+        </ul> : <p className="mt-3 text-sm text-white/70">Ninguém visualizou ainda.</p>}
+        <p className="mt-3 text-xs text-white/60">Contamos visualizações a partir da ativação deste recurso.</p>
+      </div>
     </div>}
     {vendoCurtidas && s && s.motoristaId === motoristaId && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Curtidas do meu status" onClick={() => setVendoCurtidas(false)}>
       <div className="w-full max-w-md rounded-3xl bg-[#102733] p-5 text-white" onClick={(e) => e.stopPropagation()}>
