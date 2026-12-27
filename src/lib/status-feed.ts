@@ -8,6 +8,8 @@ export type StatusPublicacao = {
   curtiu?: boolean;
   /** Total e nomes: preenchidos APENAS nas publicações do próprio motorista. */
   curtidas?: number | null; curtidores?: QuemCurtiu[] | null;
+  /** Contagem e nomes de quem abriu o status, exclusivamente para o dono. */
+  visualizacoes?: number | null; visualizadores?: { motoristaId: number; nome: string }[] | null;
 };
 /** Um círculo por pessoa, com suas publicações na ordem em que foram enviadas. */
 export function agruparStatus(lista: StatusPublicacao[], agora = Date.now()) {
