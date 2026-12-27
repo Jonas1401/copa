@@ -439,7 +439,7 @@ input:focus-visible {
 @keyframes banner-entra { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .banner-entra { animation: none; } }
 
-/* Fogos silenciosos e alternados: somente no céu, sem atingir os controles. */
+/* Fogos leves, silenciosos e alternados: brilhos e rastros apenas no céu. */
 .fogos-foguete, .fogos-explosao, .fogos-reflexo {
   opacity: 0;
   animation-duration: 12s;
@@ -447,24 +447,25 @@ input:focus-visible {
   animation-timing-function: ease-out;
 }
 .fogos-foguete { animation-name: fogos-subir; }
-.fogos-explosao { animation-name: fogos-abrir; transform-box: fill-box; transform-origin: center; }
+.fogos-explosao { animation-name: fogos-abrir; transform-box: view-box; transform-origin: 0 0; }
 .fogos-reflexo { animation-name: fogos-brilho; }
 @keyframes fogos-subir {
   0% { opacity: 0; transform: translateY(110px); }
- 2% { opacity: 0.9; }
- 14% { opacity: 0.9; }
- 16%, 100% { opacity: 0; transform: translateY(0); }
+  2% { opacity: 0.7; }
+  13% { opacity: 0.85; }
+  15%, 100% { opacity: 0; transform: translateY(0); }
 }
 @keyframes fogos-abrir {
- 0%, 14% { opacity: 0; transform: scale(0.1); }
- 18% { opacity: 1; }
- 30% { opacity: 0.8; }
- 36%, 100% { opacity: 0; transform: scale(1.15); }
+  0%, 14% { opacity: 0; transform: translateY(0) scale(0.06); }
+  17% { opacity: 0.9; }
+  23% { opacity: 0.8; }
+  31% { opacity: 0.35; }
+  36%, 100% { opacity: 0; transform: translateY(7px) scale(1); }
 }
 @keyframes fogos-brilho {
- 0%, 14% { opacity: 0; }
- 20% { opacity: 0.12; }
- 36%, 100% { opacity: 0; }
+  0%, 14% { opacity: 0; }
+  19% { opacity: 0.3; }
+  36%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fogos-banner { display: none; }
