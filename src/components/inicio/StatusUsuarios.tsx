@@ -6,6 +6,7 @@ import { agruparStatus, type StatusPublicacao as Status } from "@/lib/status-fee
 import PlayerAudioStatus from "./PlayerAudioStatus";
 import { tipoAudioArquivo } from "@/lib/status-audio";
 import { imagemStatus, LIMITE_ARQUIVO_STATUS, LIMITE_MIDIA_STATUS, prepararImagemStatus } from "@/lib/status-imagem";
+import { prepararVideoStatus } from "@/lib/status-video";
 const botao = "rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-50";
 export default function StatusUsuarios({ motoristaId }: { motoristaId: number | null }) {
   const [lista, setLista] = useState<Status[]>([]);
@@ -14,9 +15,17 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const [preview, setPreview] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [progressoVideo, setProgressoVideo] = useState<number | null>(null);
+  const preparo = useRef<AbortController | null>(null);
+  useEffect(() => () => { preparo.current?.abort(); }, []);
   const [curtindo, setCurtindo] = useState(false);
   const [vendoCurtidas, setVendoCurtidas] = useState(false);
   const [vendoVisualizacoes, setVendoVisualizacoes] = useState(false);
+  const [progressoStatus, setProgressoStatus] = useState(0);
+  const [imagemPronta, setImagemPronta] = useState(false);
+  const [pausadoPorToque, setPausadoPorToque] = useState(false);
+  const progressoImagem = useRef(0);
+  const avancarStatus = useRef<() => void>(() => {});
   const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toque = useRef<number | null>(null);
@@ -56,6 +65,30 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   const s = visiveis[indice];
   const idAberto = s?.id;
   const donoAberto = s?.motoristaId;
+  const tipoAberto = s?.tipo;
+  const grupoAberto = grupos.find((grupo) => grupo[0].motoristaId === donoAberto) ?? [];
+  const indiceNoGrupo = grupoAberto.findIndex((status) => status.id === idAberto);
+  const barras = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    progressoImagem.current = 0;
+    setProgressoStatus(0);
+    setImagemPronta(false);
+    setPausadoPorToque(false);
+    const ativa = barras.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (ativa && barras.current) barras.current.scrollLeft = Math.max(0, ativa.offsetLeft - barras.current.offsetLeft - barras.current.clientWidth / 2);
+  }, [idAberto]);
+  useEffect(() => {
+    if (!idAberto || !tipoAberto?.startsWith("image/") || !imagemPronta || pausadoPorToque || vendoCurtidas || vendoVisualizacoes) return;
+    let anterior = Date.now();
+    const timer = window.setInterval(() => {
+      const agora = Date.now();
+      if (!document.hidden) progressoImagem.current += Math.min(250, agora - anterior) / 5000;
+      anterior = agora;
+      setProgressoStatus(Math.min(1, progressoImagem.current));
+      if (progressoImagem.current >= 1) { clearInterval(timer); avancarStatus.current(); }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [idAberto, tipoAberto, imagemPronta, pausadoPorToque, vendoCurtidas, vendoVisualizacoes]);
   useEffect(() => {
     if (!idAberto || !motoristaId || !donoAberto) return;
     if (donoAberto === motoristaId) { void carregar(); return; }
@@ -70,6 +103,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
     setVendoVisualizacoes(false);
     setAtual(visiveis[indice + delta]?.id ?? null);
   }
+  avancarStatus.current = () => mover(1);
   useEffect(() => {
     if (atual === null) { setVendoCurtidas(false); setVendoVisualizacoes(false); }
   }, [atual]);
@@ -90,15 +124,19 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
   async function publicar() {
     if (!arquivo || ocupado) return;
     setOcupado(true); setErro("");
+    const controller = new AbortController();
+    preparo.current = controller;
     try {
-      const midia = await prepararImagemStatus(arquivo);
+      const midia = arquivo.type.startsWith("video/")
+        ? await prepararVideoStatus(arquivo, setProgressoVideo, controller.signal)
+        : await prepararImagemStatus(arquivo);
       const form = new FormData(); form.set("midia", midia); form.set("confirmado", "sim");
-      const r = await fetch("/api/social", { method: "POST", body: form });
+      const r = await fetch("/api/social", { method: "POST", body: form, signal: controller.signal });
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro);
       setArquivo(null); await carregar();
-    } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível publicar."); }
-    finally { setOcupado(false); }
+    } catch (e) { if (!controller.signal.aborted) setErro(e instanceof Error ? e.message : "Não foi possível publicar."); }
+    finally { preparo.current = null; setProgressoVideo(null); setOcupado(false); }
   }
   async function apagar() {
     if (!s || ocupado || !window.confirm("Apagar este status para todos?")) return;
@@ -170,7 +208,7 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
       const tipo = tipoAudioArquivo(selecionado.name, selecionado.type);
       const f = tipo === selecionado.type ? selecionado : new File([selecionado], selecionado.name, { type: tipo, lastModified: selecionado.lastModified });
       if (f.size > LIMITE_ARQUIVO_STATUS) { setErro("Escolha um arquivo de até 50 MB."); return; }
-      if (!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS) { setErro("Escolha um vídeo ou áudio de até 3 MB."); return; }
+      if (f.type.startsWith("audio/") && f.size > LIMITE_MIDIA_STATUS) { setErro("Escolha um áudio de até 3 MB."); return; }
       setArquivo(f);
     }} />
     {arquivo && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Confirmar compartilhamento">
@@ -178,15 +216,31 @@ export default function StatusUsuarios({ motoristaId }: { motoristaId: number | 
         <h2 className="text-xl font-bold">Compartilhar com todos?</h2>
         <p className="my-3 text-sm text-white/80">Esta foto, vídeo ou áudio será compartilhado com todos os usuários do CopaLinks por 24 horas. Verifique se não há informações pessoais ou pessoas que não autorizaram aparecer. Tem certeza que deseja publicar?</p>
         {imagemStatus(arquivo.type) && arquivo.size > LIMITE_MIDIA_STATUS && <p className="my-2 text-sm text-gelo/80">A foto será reduzida automaticamente para poder ser enviada.</p>}
+        {arquivo.type.startsWith("video/") && <p className="my-2 text-sm text-gelo/80">Serão publicados até os primeiros 30 segundos. Vídeos maiores serão preparados neste aparelho e reduzidos para até 3 MB.</p>}
+        {progressoVideo !== null && <p role="status" className="my-2 text-sm text-ciano">Preparando vídeo: {progressoVideo}% · mantenha o app aberto</p>}
         {preview && (arquivo.type.startsWith("audio/") ? <audio src={preview} controls preload="metadata" className="w-full" /> : arquivo.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[35dvh] w-full rounded-xl" /> : <img src={preview} alt="Prévia do status" className="max-h-[35dvh] w-full rounded-xl object-contain" />)}
         {erro && <p role="alert" className="my-3 text-sm text-red-300">{erro}</p>}
         <div className="mt-4 flex justify-end gap-2"><button disabled={ocupado} onClick={() => setArquivo(null)} className={botao}>Cancelar</button><button disabled={ocupado} onClick={() => void publicar()} className={`${botao} bg-ciano text-[#071A28]`}>{ocupado ? "Publicando…" : "Sim, compartilhar"}</button></div>
       </div>
     </div>}
     {s && <div className="fixed inset-0 z-[100] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label={`Status de ${s.nome}`} onKeyDown={(e) => { if (e.key === "ArrowRight") mover(1); if (e.key === "ArrowLeft") mover(-1); }}>
-      <div className="flex items-center gap-3 p-4"><div className="flex-1"><p className="font-bold">{s.nome}</p><p className="text-xs text-white/60">{new Date(s.criadoEm).toLocaleString("pt-BR")}</p></div>{s.motoristaId === motoristaId && <button disabled={ocupado} onClick={() => void apagar()} aria-label="Apagar meu status" className="p-3"><Trash2 size={20} /></button>}<button autoFocus aria-label="Fechar status" onClick={() => setAtual(null)} className="p-3"><X /></button></div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center" onTouchStart={(e) => { toque.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (toque.current !== null) { const d = e.changedTouches[0].clientX - toque.current; if (Math.abs(d) > 55) mover(d < 0 ? 1 : -1); } toque.current = null; }}>
-        {s.tipo.startsWith("audio/") ? <PlayerAudioStatus key={s.id} src={`/api/social/media/${s.id}`} /> : s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onEnded={() => mover(1)} /> : <img src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} className="h-full w-full object-contain" />}
+      <header className="shrink-0 bg-black px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <div ref={barras} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={`Publicações de ${s.nome}`}>
+          {grupoAberto.map((publicacao, i) => <button key={publicacao.id} type="button" aria-label={`Ver status ${i + 1} de ${grupoAberto.length}`} aria-current={publicacao.id === s.id ? "true" : undefined} onClick={() => { setVendoCurtidas(false); setVendoVisualizacoes(false); setAtual(publicacao.id); }} className="flex h-6 min-w-3 flex-1 items-center">
+            <span className="h-1 w-full overflow-hidden rounded-full bg-white/35"><span className="block h-full bg-white" style={{ width: `${i < indiceNoGrupo ? 100 : i === indiceNoGrupo ? progressoStatus * 100 : 0}%` }} /></span>
+          </button>)}
+        </div>
+        <div className="flex items-center gap-2">
+          <button autoFocus aria-label="Fechar status" onClick={() => setAtual(null)} className="grid h-11 w-11 shrink-0 place-items-center"><ChevronLeft size={27} /></button>
+          <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-[#102733]">
+            {(s.motoristaId === motoristaId ? fotoPerfil : s.fotoVersao ? `/api/social/media/${s.motoristaId}?perfil=1&v=${encodeURIComponent(s.fotoVersao)}` : null) ? <img alt="" className="h-full w-full object-cover" src={(s.motoristaId === motoristaId ? fotoPerfil : `/api/social/media/${s.motoristaId}?perfil=1&v=${encodeURIComponent(s.fotoVersao ?? "")}`) ?? ""} /> : <span className="text-lg font-bold">{s.nome.charAt(0).toUpperCase()}</span>}
+          </span>
+          <div className="min-w-0 flex-1"><p className="truncate font-bold">{s.nome}</p><p className="text-xs text-white/70">{new Date(s.criadoEm).toLocaleString("pt-BR")}</p></div>
+          {s.motoristaId === motoristaId && <button disabled={ocupado} onClick={() => void apagar()} aria-label="Apagar meu status" className="grid h-11 w-11 place-items-center"><Trash2 size={20} /></button>}
+        </div>
+      </header>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center" onTouchStart={(e) => { toque.current = e.touches[0].clientX; if (s.tipo.startsWith("image/")) setPausadoPorToque(true); }} onTouchEnd={(e) => { setPausadoPorToque(false); if (toque.current !== null) { const d = e.changedTouches[0].clientX - toque.current; if (Math.abs(d) > 55) mover(d < 0 ? 1 : -1); } toque.current = null; }} onTouchCancel={() => { toque.current = null; setPausadoPorToque(false); }}>
+        {s.tipo.startsWith("audio/") ? <PlayerAudioStatus key={s.id} src={`/api/social/media/${s.id}`} onProgress={setProgressoStatus} /> : s.tipo.startsWith("video/") ? <video key={s.id} src={`/api/social/media/${s.id}`} controls autoPlay playsInline className="h-full w-full object-contain" onTimeUpdate={(e) => { const video = e.currentTarget; if (Number.isFinite(video.duration) && video.duration > 0) setProgressoStatus(Math.min(1, video.currentTime / video.duration)); }} onEnded={() => mover(1)} /> : <img key={s.id} src={`/api/social/media/${s.id}`} alt={`Status de ${s.nome}`} onLoad={() => setImagemPronta(true)} className="h-full w-full object-contain" />}
         <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
           {s.motoristaId === motoristaId ? (
             <>
