@@ -5,7 +5,7 @@ import { Pause, Play, Volume2 } from "lucide-react";
 import { tempoAudio } from "@/lib/status-audio";
 
 /** Um único elemento de áudio: o analisador é opcional e nunca baixa outra cópia. */
-export default function PlayerAudioStatus({ src }: { src: string }) {
+export default function PlayerAudioStatus({ src, onProgress }: { src: string; onProgress?: (progresso: number) => void }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const contextoRef = useRef<AudioContext | null>(null);
   const analisadorRef = useRef<AnalyserNode | null>(null);
@@ -80,7 +80,7 @@ export default function PlayerAudioStatus({ src }: { src: string }) {
 
   return <div className="mx-4 w-full max-w-md rounded-3xl bg-[#001d2b] p-5 text-gelo shadow-xl" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
     <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Status com áudio</h2><Volume2 size={22} className="text-ciano" aria-hidden /></div>
-    <audio ref={audioRef} src={src} preload="metadata" onPlay={() => setTocando(true)} onPause={() => setTocando(false)} onEnded={() => setTocando(false)} onTimeUpdate={(e) => setTempo(e.currentTarget.currentTime)} onDurationChange={(e) => setDuracao(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onError={() => setErro("Não foi possível carregar este áudio neste aparelho.")} />
+    <audio ref={audioRef} src={src} preload="metadata" onPlay={() => setTocando(true)} onPause={() => setTocando(false)} onEnded={() => setTocando(false)} onTimeUpdate={(e) => { const audio = e.currentTarget; setTempo(audio.currentTime); if (Number.isFinite(audio.duration) && audio.duration > 0) onProgress?.(Math.min(1, audio.currentTime / audio.duration)); }} onDurationChange={(e) => setDuracao(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onError={() => setErro("Não foi possível carregar este áudio neste aparelho.")} />
     <div className="mt-5 flex items-center gap-4">
       <button type="button" onClick={() => void alternar()} aria-label={tocando ? "Pausar áudio" : tempo > 0 && duracao > 0 && tempo >= duracao ? "Reiniciar áudio" : "Reproduzir áudio"} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gelo text-[#001d2b]"><span aria-hidden>{tocando ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</span></button>
       <div ref={barrasRef} aria-hidden="true" className="flex h-16 flex-1 items-center justify-between gap-1 overflow-hidden motion-reduce:hidden">

@@ -13,7 +13,8 @@ test("publicação exige sessão e consentimento explícito, com limite persiste
 test("fotos grandes são preparadas antes do envio, sem alterar o limite dos vídeos", () => {
   const ui = ler("src/components/inicio/StatusUsuarios.tsx");
   assert.ok(ui.includes("await prepararImagemStatus(arquivo)"));
-  assert.ok(ui.includes("!imagemStatus(f.type) && f.size > LIMITE_MIDIA_STATUS"));
+  assert.ok(ui.includes('f.type.startsWith("audio/") && f.size > LIMITE_MIDIA_STATUS'));
+  assert.ok(ui.includes("prepararVideoStatus(arquivo"));
   assert.ok(ui.includes("A foto será reduzida automaticamente"));
 });
 test("mídia exige sessão, respeita validade e exclusão exige dono", () => {

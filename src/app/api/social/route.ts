@@ -49,12 +49,12 @@ export async function POST(req: Request) {
     else if (f.type === "video/webm" && bytes.subarray(0, 4).toString("hex") === "1a45dfa3") tipo = "video/webm";
     else if (tipoAudioStatus(f.type, bytes)) tipo = tipoAudioStatus(f.type, bytes)!;
     else throw new Error("Use JPG, PNG, WebP, MP4, WebM ou um áudio MP3, M4A, WAV, OGG ou WebM válido.");
-    // Limite persistente e serialização por usuário, inclusive entre instâncias.
+    // Sem limite fixo de publicações. Serializa os envios e evita rajadas acidentais.
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT id FROM motoristas WHERE id=${m.id} FOR UPDATE`);
       await tx.execute(sql`DELETE FROM social_status WHERE expira_em <= now()`);
-      const count = await tx.execute(sql`SELECT count(*)::int AS n FROM social_status WHERE motorista_id=${m.id}`);
-      if (Number(count.rows[0].n) >= 10) throw new Error("Limite de 10 status por dia. Apague um para publicar outro.");
+      const recente = await tx.execute(sql`SELECT 1 FROM social_status WHERE motorista_id=${m.id} AND criado_em > now() - interval '2 seconds' LIMIT 1`);
+      if (recente.rows.length) throw new Error("Aguarde alguns segundos antes de publicar outro status.");
       await tx.execute(sql`INSERT INTO social_status (motorista_id, midia, tipo) VALUES (${m.id}, ${bytes}, ${tipo})`);
     });
     return NextResponse.json({ ok: true }, { headers: cabSocial });
